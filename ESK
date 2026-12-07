@@ -1,0 +1,1048 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ProPilot — Gestion de Projet, Calendrier & Frise Gantt</title>
+  <style>
+    :root {
+      --bg: #f1f5f9;
+      --surface: #ffffff;
+      --surface-alt: #f8fafc;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --text-muted: #64748b;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --critique: #ef4444;
+      --critique-bg: #fef2f2;
+      --haute: #f59e0b;
+      --haute-bg: #fffbeb;
+      --normale: #3b82f6;
+      --normale-bg: #eff6ff;
+      --basse: #10b981;
+      --basse-bg: #ecfdf5;
+      --radius: 12px;
+      --shadow: 0 4px 20px -2px rgba(15, 23, 42, 0.07);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; }
+    body { background: var(--bg); color: var(--text); min-height: 100vh; display: flex; flex-direction: column; }
+
+    /* Header */
+    header {
+      background: #0f172a; color: #fff; padding: 16px 28px;
+      display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.15);
+    }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .brand-icon {
+      width: 36px; height: 36px; border-radius: 10px;
+      background: linear-gradient(135deg, #3b82f6, #8b5cf6);
+      display: grid; place-items: center; font-weight: 800; font-size: 18px;
+    }
+    .brand h1 { font-size: 1.2rem; font-weight: 700; letter-spacing: -0.02em; }
+    .brand span { font-size: 0.8rem; color: #94a3b8; display: block; }
+    .print-meta { display: none; font-size: 0.85rem; color: #475569; margin-top: 4px; }
+
+    .header-actions { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+    button {
+      cursor: pointer; border: none; border-radius: 8px; padding: 9px 15px;
+      font-size: 0.88rem; font-weight: 600; transition: all 0.15s ease;
+      display: inline-flex; align-items: center; gap: 6px;
+    }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-primary:hover { background: var(--primary-hover); transform: translateY(-1px); }
+    .btn-ghost { background: rgba(255,255,255,0.1); color: #e2e8f0; }
+    .btn-ghost:hover { background: rgba(255,255,255,0.18); }
+    .btn-outline { background: var(--surface); border: 1px solid var(--border); color: var(--text); }
+    .btn-outline:hover { background: var(--surface-alt); }
+    .btn-danger { background: #fee2e2; color: #b91c1c; }
+    .btn-danger:hover { background: #fecaca; }
+
+    /* KPI Bar */
+    .kpi-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 16px; padding: 20px 28px 0;
+    }
+    .kpi-card {
+      background: var(--surface); border-radius: var(--radius); padding: 16px 20px;
+      border: 1px solid var(--border); box-shadow: var(--shadow);
+      display: flex; justify-content: space-between; align-items: center;
+    }
+    .kpi-label { font-size: 0.8rem; color: var(--text-muted); font-weight: 600; text-transform: uppercase; }
+    .kpi-val { font-size: 1.65rem; font-weight: 800; margin-top: 4px; }
+
+    /* Main Layout */
+    main {
+      display: grid; grid-template-columns: 350px 1fr; gap: 22px;
+      padding: 20px 28px 28px; flex: 1; align-items: start;
+    }
+    @media (max-width: 1100px) { main { grid-template-columns: 1fr; } }
+
+    .panel {
+      background: var(--surface); border-radius: var(--radius);
+      border: 1px solid var(--border); box-shadow: var(--shadow); overflow: hidden;
+    }
+    .panel-header {
+      padding: 14px 20px; border-bottom: 1px solid var(--border);
+      display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;
+      background: var(--surface-alt);
+    }
+    .panel-header h2 { font-size: 1rem; font-weight: 700; }
+    .panel-body { padding: 20px; }
+
+    /* Form */
+    .form-group { margin-bottom: 14px; }
+    label { display: block; font-size: 0.82rem; font-weight: 600; margin-bottom: 5px; color: #334155; }
+    input[type="text"], input[type="date"], select, textarea {
+      width: 100%; padding: 9px 12px; border: 1px solid var(--border); border-radius: 8px;
+      font-size: 0.9rem; background: #fff; color: var(--text); transition: border 0.15s;
+    }
+    input:focus, select:focus, textarea:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px rgba(37,99,235,0.12); }
+    textarea { resize: vertical; min-height: 70px; }
+    .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
+    .step-input-row { display: flex; gap: 8px; margin-bottom: 8px; }
+    .steps-draft { display: flex; flex-direction: column; gap: 6px; max-height: 150px; overflow-y: auto; }
+    .step-chip {
+      display: flex; justify-content: space-between; align-items: center;
+      background: var(--surface-alt); border: 1px solid var(--border);
+      padding: 6px 10px; border-radius: 6px; font-size: 0.85rem;
+    }
+    .step-chip button { padding: 2px 6px; background: transparent; color: #ef4444; font-size: 1rem; }
+
+    /* Navigation & Tabs */
+    .cal-controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .month-title { font-size: 1.02rem; font-weight: 700; min-width: 155px; text-align: center; text-transform: capitalize; }
+    .view-tabs { display: flex; background: #e2e8f0; padding: 3px; border-radius: 8px; gap: 2px; }
+    .view-tab {
+      padding: 6px 12px; border-radius: 6px; font-size: 0.82rem; font-weight: 600;
+      background: transparent; color: #475569;
+    }
+    .view-tab.active { background: #fff; color: var(--text); box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
+
+    /* Monthly Grid */
+    .cal-grid {
+      display: grid; grid-template-columns: repeat(7, 1fr);
+      border-top: 1px solid var(--border); border-left: 1px solid var(--border);
+    }
+    .cal-day-name {
+      background: var(--surface-alt); padding: 10px 6px; text-align: center;
+      font-size: 0.78rem; font-weight: 700; color: var(--text-muted);
+      border-right: 1px solid var(--border); border-bottom: 1px solid var(--border);
+    }
+    .cal-cell {
+      min-height: 112px; padding: 6px; border-right: 1px solid var(--border);
+      border-bottom: 1px solid var(--border); background: #fff;
+      display: flex; flex-direction: column; gap: 4px;
+    }
+    .cal-cell.other-month { background: #f8fafc; opacity: 0.55; }
+    .cal-cell.today { background: #eff6ff; }
+    .cal-date-num {
+      font-size: 0.8rem; font-weight: 700; color: #475569;
+      display: flex; justify-content: space-between; align-items: center;
+    }
+    .today .cal-date-num span {
+      background: var(--primary); color: #fff; width: 22px; height: 22px;
+      border-radius: 50%; display: grid; place-items: center;
+    }
+
+    .cal-event {
+      font-size: 0.75rem; font-weight: 600; padding: 4px 7px; border-radius: 5px;
+      cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+      border-left: 3px solid transparent; transition: transform 0.1s;
+    }
+    .cal-event:hover { transform: scale(1.02); }
+    .imp-Critique { background: var(--critique-bg); color: #991b1b; border-left-color: var(--critique); }
+    .imp-Haute { background: var(--haute-bg); color: #92400e; border-left-color: var(--haute); }
+    .imp-Normale { background: var(--normale-bg); color: #1e40af; border-left-color: var(--normale); }
+    .imp-Basse { background: var(--basse-bg); color: #065f46; border-left-color: var(--basse); }
+
+    /* GANTT TIMELINE VIEW */
+    .gantt-wrapper { overflow-x: auto; width: 100%; }
+    .gantt-table { min-width: 820px; width: 100%; border-collapse: collapse; }
+    .gantt-head {
+      display: grid; background: var(--surface-alt); border-bottom: 1px solid var(--border);
+      position: sticky; top: 0; z-index: 5;
+    }
+    .gantt-proj-col {
+      padding: 10px 14px; font-size: 0.8rem; font-weight: 700; color: var(--text-muted);
+      border-right: 1px solid var(--border); background: var(--surface-alt);
+      position: sticky; left: 0; z-index: 6; display: flex; align-items: center;
+    }
+    .gantt-day-cell {
+      text-align: center; padding: 6px 2px; font-size: 0.72rem; font-weight: 600;
+      color: var(--text-muted); border-right: 1px solid #f1f5f9;
+      display: flex; flex-direction: column; justify-content: center; line-height: 1.25;
+    }
+    .gantt-day-cell.weekend { background: #f1f5f9; color: #94a3b8; }
+    .gantt-day-cell.today-col { background: #dbeafe; color: var(--primary); font-weight: 800; }
+
+    .gantt-row {
+      display: grid; border-bottom: 1px solid var(--border); transition: background 0.12s;
+    }
+    .gantt-row:hover { background: #f8fafc; }
+    .gantt-row-label {
+      padding: 10px 14px; border-right: 1px solid var(--border); background: #fff;
+      position: sticky; left: 0; z-index: 4; cursor: pointer;
+      display: flex; flex-direction: column; justify-content: center; gap: 3px;
+    }
+    .gantt-row:hover .gantt-row-label { background: #f8fafc; }
+    .gantt-row-title {
+      font-size: 0.85rem; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .gantt-row-meta { font-size: 0.72rem; color: var(--text-muted); display: flex; justify-content: space-between; }
+
+    .gantt-timeline-track {
+      position: relative; display: grid; align-items: center; min-height: 52px;
+    }
+    .gantt-bg-cell {
+      height: 100%; border-right: 1px solid #f1f5f9;
+    }
+    .gantt-bg-cell.weekend { background: rgba(241, 245, 249, 0.65); }
+    .gantt-bg-cell.today-col { background: rgba(219, 234, 254, 0.45); border-left: 1px dashed var(--primary); }
+
+    .gantt-bar {
+      position: absolute; height: 28px; border-radius: 7px; cursor: pointer;
+      overflow: hidden; display: flex; align-items: center;
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.12);
+      transition: transform 0.15s, box-shadow 0.15s; z-index: 3;
+    }
+    .gantt-bar:hover { transform: translateY(-1px); box-shadow: 0 4px 12px rgba(15, 23, 42, 0.2); }
+    .gantt-bar-fill {
+      height: 100%; transition: width 0.3s ease;
+    }
+    .gantt-bar-text {
+      position: absolute; inset: 0; padding: 0 9px;
+      display: flex; align-items: center; justify-content: space-between;
+      font-size: 0.74rem; font-weight: 700; white-space: nowrap; overflow: hidden;
+    }
+    .gantt-legend {
+      display: flex; gap: 16px; flex-wrap: wrap; padding: 12px 18px;
+      background: var(--surface-alt); border-top: 1px solid var(--border);
+      font-size: 0.78rem; color: var(--text-muted); align-items: center;
+    }
+    .legend-dot { width: 10px; height: 10px; border-radius: 3px; display: inline-block; margin-right: 5px; }
+
+    /* Project Cards List (Avancement view) */
+    .project-list { display: flex; flex-direction: column; gap: 14px; padding: 20px; }
+    .proj-card {
+      border: 1px solid var(--border); border-radius: 10px; padding: 16px;
+      background: #fff; transition: box-shadow 0.15s;
+    }
+    .proj-card:hover { box-shadow: 0 6px 16px rgba(15,23,42,0.06); }
+    .proj-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
+    .badge {
+      font-size: 0.72rem; font-weight: 700; padding: 3px 9px; border-radius: 99px;
+      text-transform: uppercase; letter-spacing: 0.03em;
+    }
+    .proj-title { font-size: 1.05rem; font-weight: 700; margin-top: 4px; }
+    .proj-dates { font-size: 0.82rem; color: var(--text-muted); margin-top: 2px; }
+    .proj-desc { font-size: 0.88rem; color: #334155; margin: 10px 0; line-height: 1.45; }
+
+    .progress-wrap { margin: 12px 0; }
+    .progress-head { display: flex; justify-content: space-between; font-size: 0.8rem; font-weight: 700; margin-bottom: 5px; }
+    .progress-track { height: 9px; background: #e2e8f0; border-radius: 99px; overflow: hidden; }
+    .progress-fill { height: 100%; border-radius: 99px; transition: width 0.3s ease; }
+
+    .checklist { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+    .check-item {
+      display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px;
+      background: var(--surface-alt); border: 1px solid var(--border); border-radius: 6px;
+      font-size: 0.82rem; cursor: pointer; user-select: none;
+    }
+    .check-item.done { background: #ecfdf5; border-color: #a7f3d0; color: #065f46; text-decoration: line-through; }
+
+    /* Modal */
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(15,23,42,0.55);
+      display: none; place-items: center; padding: 20px; z-index: 100;
+    }
+    .modal-backdrop.open { display: grid; }
+    .modal {
+      background: #fff; border-radius: 14px; max-width: 540px; width: 100%;
+      padding: 24px; box-shadow: 0 20px 40px rgba(0,0,0,0.2);
+    }
+
+    /* =========================================================
+       FEUILLE DE STYLE D'IMPRESSION / EXPORT PDF (@media print)
+       ========================================================= */
+    @media print {
+      @page {
+        size: landscape;
+        margin: 10mm;
+      }
+
+      * {
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+      }
+
+      body {
+        background: #ffffff !important;
+        color: #0f172a !important;
+        min-height: auto;
+      }
+
+      /* En-tête adapté à l'impression */
+      header {
+        background: #ffffff !important;
+        color: #0f172a !important;
+        border-bottom: 2px solid #0f172a;
+        padding: 0 0 10px 0 !important;
+        box-shadow: none !important;
+      }
+      .brand-icon {
+        background: #0f172a !important;
+        color: #ffffff !important;
+      }
+      .brand span {
+        display: none !important;
+      }
+      .print-meta {
+        display: block !important;
+      }
+
+      /* Masquer tous les éléments interactifs inutiles sur papier */
+      .header-actions,
+      .form-panel,
+      .view-tabs,
+      .cal-controls button,
+      .card-actions,
+      .modal-backdrop {
+        display: none !important;
+      }
+
+      /* KPI compacts sur une seule ligne */
+      .kpi-grid {
+        grid-template-columns: repeat(4, 1fr) !important;
+        gap: 10px !important;
+        padding: 12px 0 !important;
+      }
+      .kpi-card {
+        box-shadow: none !important;
+        border: 1px solid #cbd5e1 !important;
+        padding: 10px 14px !important;
+      }
+      .kpi-val {
+        font-size: 1.3rem !important;
+      }
+
+      /* Zone principale en pleine largeur */
+      main {
+        display: block !important;
+        padding: 0 !important;
+      }
+      .panel {
+        box-shadow: none !important;
+        border: 1px solid #cbd5e1 !important;
+        overflow: visible !important;
+      }
+      .panel-header {
+        background: #f8fafc !important;
+        padding: 8px 14px !important;
+      }
+      .month-title {
+        text-align: left !important;
+        font-size: 1.1rem !important;
+      }
+
+      /* Ajustements Calendrier pour tenir sur 1 page */
+      .cal-cell {
+        min-height: 78px !important;
+        padding: 4px !important;
+      }
+      .cal-event {
+        font-size: 0.68rem !important;
+        padding: 2px 5px !important;
+      }
+
+      /* Ajustements Frise Gantt pour éviter le défilement coupé */
+      .gantt-wrapper {
+        overflow: visible !important;
+      }
+      .gantt-table {
+        min-width: 100% !important;
+        width: 100% !important;
+      }
+      .gantt-proj-col,
+      .gantt-row-label {
+        position: static !important;
+      }
+      .gantt-row {
+        break-inside: avoid;
+        page-break-inside: avoid;
+      }
+      .gantt-timeline-track {
+        min-height: 40px !important;
+      }
+
+      /* Ajustements Liste & Étapes */
+      .project-list {
+        padding: 12px !important;
+        gap: 10px !important;
+      }
+      .proj-card {
+        box-shadow: none !important;
+        border: 1px solid #cbd5e1 !important;
+        break-inside: avoid;
+        page-break-inside: avoid;
+      }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <div class="brand-icon">P</div>
+    <div>
+      <h1>ProPilot — Gestion de Projets</h1>
+      <span>Calendrier mensuel, frise chronologique Gantt & suivi d'étapes</span>
+      <div class="print-meta" id="printMeta"></div>
+    </div>
+  </div>
+  <div class="header-actions">
+    <button class="btn-primary" onclick="printPlanning()">🖨️ Imprimer / PDF</button>
+    <button class="btn-ghost" onclick="exportData()">⬇ Sauvegarder (JSON)</button>
+    <label class="btn-ghost" style="margin:0; cursor:pointer;">
+      ⬆ Charger <input type="file" accept=".json" onchange="importData(event)" hidden />
+    </label>
+  </div>
+</header>
+
+<section class="kpi-grid">
+  <div class="kpi-card">
+    <div><div class="kpi-label">Total Projets</div><div class="kpi-val" id="kpiTotal">0</div></div>
+    <div style="font-size:1.6rem;">📁</div>
+  </div>
+  <div class="kpi-card">
+    <div><div class="kpi-label">En Cours</div><div class="kpi-val" id="kpiActive" style="color:#2563eb;">0</div></div>
+    <div style="font-size:1.6rem;">⚡</div>
+  </div>
+  <div class="kpi-card">
+    <div><div class="kpi-label">Priorité Critique / Haute</div><div class="kpi-val" id="kpiUrgent" style="color:#ef4444;">0</div></div>
+    <div style="font-size:1.6rem;">🔥</div>
+  </div>
+  <div class="kpi-card">
+    <div><div class="kpi-label">Avancement Global</div><div class="kpi-val" id="kpiAvg" style="color:#10b981;">0%</div></div>
+    <div style="font-size:1.6rem;">📈</div>
+  </div>
+</section>
+
+<main>
+  <!-- FORMULAIRE DE SAISIE -->
+  <section class="panel form-panel">
+    <div class="panel-header">
+      <h2 id="formTitle">➕ Nouveau Projet</h2>
+      <button class="btn-outline" id="btnCancelEdit" style="display:none; padding:4px 10px; font-size:0.78rem;" onclick="resetForm()">Annuler</button>
+    </div>
+    <div class="panel-body">
+      <form id="projectForm" onsubmit="saveProject(event)">
+        <input type="hidden" id="editId" />
+
+        <div class="form-group">
+          <label>Nom du projet *</label>
+          <input type="text" id="pName" placeholder="Ex: Refonte aménagement garage" required />
+        </div>
+
+        <div class="form-group">
+          <label>Niveau d'importance *</label>
+          <select id="pImportance">
+            <option value="Critique">🔴 Critique (Urgent & majeur)</option>
+            <option value="Haute">🟠 Haute (Prioritaire)</option>
+            <option value="Normale" selected>🔵 Normale (Standard)</option>
+            <option value="Basse">🟢 Basse (Confort / Secondaire)</option>
+          </select>
+        </div>
+
+        <div class="row-2 form-group">
+          <div>
+            <label>Date de début *</label>
+            <input type="date" id="pStart" required />
+          </div>
+          <div>
+            <label>Date de fin *</label>
+            <input type="date" id="pEnd" required />
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label>Détails & objectifs du projet</label>
+          <textarea id="pDetails" placeholder="Contexte, budget, matériel nécessaire, points de vigilance..."></textarea>
+        </div>
+
+        <div class="form-group">
+          <label>Étapes clés du projet</label>
+          <div class="step-input-row">
+            <input type="text" id="stepInput" placeholder="Ajouter une étape (ex: Devis)..." onkeydown="if(event.key==='Enter'){event.preventDefault();addDraftStep();}" />
+            <button type="button" class="btn-outline" onclick="addDraftStep()">+</button>
+          </div>
+          <div class="steps-draft" id="stepsDraft"></div>
+        </div>
+
+        <button type="submit" class="btn-primary" style="width:100%; justify-content:center; padding:11px;">
+          Enregistrer le projet
+        </button>
+      </form>
+    </div>
+  </section>
+
+  <!-- CALENDRIER, FRISE GANTT & SUIVI -->
+  <section class="panel">
+    <div class="panel-header">
+      <div class="view-tabs">
+        <button class="view-tab active" id="tabCal" onclick="switchView('calendar')">📅 Calendrier</button>
+        <button class="view-tab" id="tabGantt" onclick="switchView('gantt')">📏 Frise Gantt</button>
+        <button class="view-tab" id="tabList" onclick="switchView('list')">📊 Avancement & Étapes</button>
+      </div>
+
+      <div class="cal-controls" id="calNav">
+        <button class="btn-outline" onclick="changeMonth(-1)">◀</button>
+        <div class="month-title" id="monthLabel"></div>
+        <button class="btn-outline" onclick="changeMonth(1)">▶</button>
+        <button class="btn-outline" onclick="goToday()">Aujourd'hui</button>
+      </div>
+    </div>
+
+    <div id="calendarView">
+      <div class="cal-grid" id="calendarGrid"></div>
+    </div>
+
+    <div id="ganttView" style="display:none;">
+      <div class="gantt-wrapper" id="ganttContainer"></div>
+      <div class="gantt-legend">
+        <span><strong>Lecture :</strong> Barre claire = durée planifiée | Barre foncée = % réalisé</span>
+        <span><i class="legend-dot" style="background:#ef4444;"></i>Critique</span>
+        <span><i class="legend-dot" style="background:#f59e0b;"></i>Haute</span>
+        <span><i class="legend-dot" style="background:#3b82f6;"></i>Normale</span>
+        <span><i class="legend-dot" style="background:#10b981;"></i>Basse</span>
+      </div>
+    </div>
+
+    <div id="listView" style="display:none;">
+      <div class="project-list" id="projectList"></div>
+    </div>
+  </section>
+</main>
+
+<!-- FENÊTRE DÉTAIL D'UN PROJET AU CLIC -->
+<div class="modal-backdrop" id="detailModal" onclick="if(event.target===this)closeModal()">
+  <div class="modal" id="modalContent"></div>
+</div>
+
+<script>
+  let projects = JSON.parse(localStorage.getItem('propilot_projects') || '[]');
+  let draftSteps = [];
+  let currentDate = new Date();
+  let currentView = 'calendar';
+
+  if (projects.length === 0) {
+    const y = currentDate.getFullYear();
+    const m = String(currentDate.getMonth() + 1).padStart(2, '0');
+    projects = [
+      {
+        id: Date.now() + 1,
+        name: "Installation solaire & pilotage",
+        importance: "Critique",
+        start: `${y}-${m}-03`,
+        end: `${y}-${m}-16`,
+        details: "Pose des panneaux, raccordement batterie et configuration du tableau de suivi énergétique.",
+        steps: [
+          { text: "Validation schéma électrique", done: true },
+          { text: "Pose supports toiture", done: true },
+          { text: "Raccordement onduleur", done: false },
+          { text: "Tests & mise en service", done: false }
+        ]
+      },
+      {
+        id: Date.now() + 2,
+        name: "Optimisation flux & traçabilité",
+        importance: "Haute",
+        start: `${y}-${m}-08`,
+        end: `${y}-${m}-22`,
+        details: "Mise en place des contrôles d'emplacements et suivi des rotations FIFO/FEFO.",
+        steps: [
+          { text: "Audit terrain", done: true },
+          { text: "Création matrice suivi", done: false },
+          { text: "Formation équipe", done: false }
+        ]
+      },
+      {
+        id: Date.now() + 3,
+        name: "Aménagement atelier & rangement",
+        importance: "Normale",
+        start: `${y}-${m}-14`,
+        end: `${y}-${m}-27`,
+        details: "Montage des rayonnages métalliques et organisation de l'établi.",
+        steps: [
+          { text: "Prise de cotes", done: true },
+          { text: "Achat fournitures", done: true },
+          { text: "Montage & fixation", done: true }
+        ]
+      }
+    ];
+    persist();
+  }
+
+  function persist() {
+    localStorage.setItem('propilot_projects', JSON.stringify(projects));
+    renderAll();
+  }
+
+  function getProgress(p) {
+    if (!p.steps || p.steps.length === 0) return 0;
+    const done = p.steps.filter(s => s.done).length;
+    return Math.round((done / p.steps.length) * 100);
+  }
+
+  function getImpTheme(imp) {
+    const themes = {
+      Critique: { main: '#ef4444', light: '#fecaca', text: '#7f1d1d' },
+      Haute:    { main: '#f59e0b', light: '#fde68a', text: '#78350f' },
+      Normale:  { main: '#3b82f6', light: '#bfdbfe', text: '#1e3a8a' },
+      Basse:    { main: '#10b981', light: '#a7f3d0', text: '#064e3b' }
+    };
+    return themes[imp] || themes.Normale;
+  }
+
+  // Impression / Export PDF propre
+  function printPlanning() {
+    const viewNames = {
+      calendar: 'Vue Calendrier Mensuel',
+      gantt: 'Vue Frise Chronologique (Gantt)',
+      list: 'Vue Détaillée Avancement & Étapes'
+    };
+    const todayFr = new Intl.DateTimeFormat('fr-FR', { dateStyle: 'long' }).format(new Date());
+    document.getElementById('printMeta').textContent = `${viewNames[currentView]} • Édité le ${todayFr}`;
+    window.print();
+  }
+
+  // Gestion des étapes dans le formulaire
+  function addDraftStep() {
+    const input = document.getElementById('stepInput');
+    const val = input.value.trim();
+    if (!val) return;
+    draftSteps.push({ text: val, done: false });
+    input.value = '';
+    renderDraftSteps();
+  }
+
+  function removeDraftStep(idx) {
+    draftSteps.splice(idx, 1);
+    renderDraftSteps();
+  }
+
+  function renderDraftSteps() {
+    const container = document.getElementById('stepsDraft');
+    container.innerHTML = draftSteps.map((s, i) => `
+      <div class="step-chip">
+        <span>${i + 1}. ${escapeHtml(s.text)}</span>
+        <button type="button" onclick="removeDraftStep(${i})">×</button>
+      </div>
+    `).join('');
+  }
+
+  function saveProject(e) {
+    e.preventDefault();
+    const editId = document.getElementById('editId').value;
+    const start = document.getElementById('pStart').value;
+    const end = document.getElementById('pEnd').value;
+
+    if (end < start) {
+      alert("La date de fin doit être postérieure ou égale à la date de début.");
+      return;
+    }
+
+    const payload = {
+      id: editId ? Number(editId) : Date.now(),
+      name: document.getElementById('pName').value.trim(),
+      importance: document.getElementById('pImportance').value,
+      start,
+      end,
+      details: document.getElementById('pDetails').value.trim(),
+      steps: [...draftSteps]
+    };
+
+    if (editId) {
+      const idx = projects.findIndex(p => p.id === Number(editId));
+      if (idx !== -1) projects[idx] = payload;
+    } else {
+      projects.push(payload);
+    }
+
+    resetForm();
+    persist();
+  }
+
+  function editProject(id) {
+    const p = projects.find(x => x.id === id);
+    if (!p) return;
+    closeModal();
+    document.getElementById('editId').value = p.id;
+    document.getElementById('pName').value = p.name;
+    document.getElementById('pImportance').value = p.importance;
+    document.getElementById('pStart').value = p.start;
+    document.getElementById('pEnd').value = p.end;
+    document.getElementById('pDetails').value = p.details;
+    draftSteps = JSON.parse(JSON.stringify(p.steps));
+    renderDraftSteps();
+    document.getElementById('formTitle').textContent = "✏️ Modifier le Projet";
+    document.getElementById('btnCancelEdit').style.display = "inline-flex";
+  }
+
+  function deleteProject(id) {
+    if (!confirm("Supprimer définitivement ce projet ?")) return;
+    projects = projects.filter(p => p.id !== id);
+    closeModal();
+    persist();
+  }
+
+  function resetForm() {
+    document.getElementById('projectForm').reset();
+    document.getElementById('editId').value = '';
+    draftSteps = [];
+    renderDraftSteps();
+    document.getElementById('formTitle').textContent = "➕ Nouveau Projet";
+    document.getElementById('btnCancelEdit').style.display = "none";
+    setDefaultDates();
+  }
+
+  function setDefaultDates() {
+    const today = new Date().toISOString().split('T')[0];
+    document.getElementById('pStart').value = today;
+    document.getElementById('pEnd').value = today;
+  }
+
+  function toggleStep(projId, stepIdx) {
+    const p = projects.find(x => x.id === projId);
+    if (!p) return;
+    p.steps[stepIdx].done = !p.steps[stepIdx].done;
+    persist();
+    if (document.getElementById('detailModal').classList.contains('open')) {
+      openProjectModal(projId);
+    }
+  }
+
+  // Navigation Mois & Onglets
+  function changeMonth(delta) {
+    currentDate.setMonth(currentDate.getMonth() + delta);
+    renderMonthViews();
+  }
+
+  function goToday() {
+    currentDate = new Date();
+    renderMonthViews();
+  }
+
+  function switchView(view) {
+    currentView = view;
+    document.getElementById('tabCal').classList.toggle('active', view === 'calendar');
+    document.getElementById('tabGantt').classList.toggle('active', view === 'gantt');
+    document.getElementById('tabList').classList.toggle('active', view === 'list');
+
+    document.getElementById('calendarView').style.display = view === 'calendar' ? 'block' : 'none';
+    document.getElementById('ganttView').style.display = view === 'gantt' ? 'block' : 'none';
+    document.getElementById('listView').style.display = view === 'list' ? 'block' : 'none';
+    document.getElementById('calNav').style.visibility = (view === 'calendar' || view === 'gantt') ? 'visible' : 'hidden';
+  }
+
+  function renderMonthViews() {
+    document.getElementById('monthLabel').textContent =
+      new Intl.DateTimeFormat('fr-FR', { month: 'long', year: 'numeric' }).format(currentDate);
+    renderCalendar();
+    renderGantt();
+  }
+
+  // 1. VUE CALENDRIER MENSUEL
+  function renderCalendar() {
+    const grid = document.getElementById('calendarGrid');
+    const year = currentDate.getFullYear();
+    const month = currentDate.getMonth();
+
+    const days = ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim'];
+    let html = days.map(d => `<div class="cal-day-name">${d}</div>`).join('');
+
+    const firstDay = new Date(year, month, 1);
+    const startOffset = (firstDay.getDay() + 6) % 7;
+    const startDate = new Date(year, month, 1 - startOffset);
+    const todayStr = new Date().toISOString().split('T')[0];
+
+    for (let i = 0; i < 42; i++) {
+      const cellDate = new Date(startDate);
+      cellDate.setDate(startDate.getDate() + i);
+      const iso = toIso(cellDate);
+      const isOther = cellDate.getMonth() !== month;
+      const isToday = iso === todayStr;
+
+      const dayProjects = projects.filter(p => iso >= p.start && iso <= p.end);
+
+      html += `
+        <div class="cal-cell ${isOther ? 'other-month' : ''} ${isToday ? 'today' : ''}">
+          <div class="cal-date-num"><span>${cellDate.getDate()}</span></div>
+          ${dayProjects.map(p => {
+            const prog = getProgress(p);
+            return `<div class="cal-event imp-${p.importance}" onclick="openProjectModal(${p.id})" title="${escapeHtml(p.name)} (${prog}%)">
+              ${prog === 100 ? '✅ ' : ''}${escapeHtml(p.name)} (${prog}%)
+            </div>`;
+          }).join('')}
+        </div>
+      `;
+    }
+    grid.innerHTML = html;
+  }
+
+  // 2. VUE FRISE CHRONOLOGIQUE (DIAGRAMME DE GANTT)
+  function renderGantt() {
+    const container = document.getElementById('ganttContainer');
+    const year = currentDate.getFullYear();
+    const month = currentDate.getMonth();
+    const daysInMonth = new Date(year, month + 1, 0).getDate();
+    const monthStartIso = `${year}-${String(month + 1).padStart(2, '0')}-01`;
+    const monthEndIso = `${year}-${String(month + 1).padStart(2, '0')}-${String(daysInMonth).padStart(2, '0')}`;
+    const todayStr = toIso(new Date());
+
+    const colTemplate = `220px repeat(${daysInMonth}, minmax(22px, 1fr))`;
+    const dayLetters = ['D', 'L', 'M', 'M', 'J', 'V', 'S'];
+
+    let headerCells = `<div class="gantt-proj-col">Projet & Avancement</div>`;
+    for (let d = 1; d <= daysInMonth; d++) {
+      const dt = new Date(year, month, d);
+      const iso = toIso(dt);
+      const isWeekend = dt.getDay() === 0 || dt.getDay() === 6;
+      const isToday = iso === todayStr;
+      headerCells += `
+        <div class="gantt-day-cell ${isWeekend ? 'weekend' : ''} ${isToday ? 'today-col' : ''}">
+          <span>${dayLetters[dt.getDay()]}</span>
+          <strong>${d}</strong>
+        </div>`;
+    }
+
+    const sorted = [...projects].sort((a, b) => a.start.localeCompare(b.start));
+
+    if (sorted.length === 0) {
+      container.innerHTML = `<div style="padding:32px; text-align:center; color:var(--text-muted);">Aucun projet à afficher sur la frise chronologique.</div>`;
+      return;
+    }
+
+    let rowsHtml = sorted.map(p => {
+      const prog = getProgress(p);
+      const theme = getImpTheme(p.importance);
+
+      let bgCells = '';
+      for (let d = 1; d <= daysInMonth; d++) {
+        const dt = new Date(year, month, d);
+        const iso = toIso(dt);
+        const isWeekend = dt.getDay() === 0 || dt.getDay() === 6;
+        const isToday = iso === todayStr;
+        bgCells += `<div class="gantt-bg-cell ${isWeekend ? 'weekend' : ''} ${isToday ? 'today-col' : ''}"></div>`;
+      }
+
+      let barHtml = '';
+      if (p.end >= monthStartIso && p.start <= monthEndIso) {
+        const visibleStart = p.start < monthStartIso ? monthStartIso : p.start;
+        const visibleEnd = p.end > monthEndIso ? monthEndIso : p.end;
+
+        const startDay = Number(visibleStart.split('-')[2]);
+        const endDay = Number(visibleEnd.split('-')[2]);
+
+        const leftPct = ((startDay - 1) / daysInMonth) * 100;
+        const widthPct = ((endDay - startDay + 1) / daysInMonth) * 100;
+
+        barHtml = `
+          <div class="gantt-bar" onclick="openProjectModal(${p.id})"
+               title="${escapeHtml(p.name)} • Du ${formatFr(p.start)} au ${formatFr(p.end)} • Avancement : ${prog}%"
+               style="left: calc(${leftPct}% + 2px); width: calc(${widthPct}% - 4px); background: ${theme.light}; border: 1px solid ${theme.main};">
+            <div class="gantt-bar-fill" style="width: ${prog}%; background: ${theme.main}; opacity: 0.85;"></div>
+            <div class="gantt-bar-text" style="color: ${prog > 55 ? '#ffffff' : theme.text}; text-shadow: ${prog > 55 ? '0 1px 2px rgba(0,0,0,0.35)' : 'none'};">
+              <span>${escapeHtml(p.name)}</span>
+              <span style="margin-left:6px;">${prog}%</span>
+            </div>
+          </div>
+        `;
+      } else {
+        const direction = p.end < monthStartIso ? '◀ Terminé / antérieur à ce mois' : '▶ Planifié sur un mois ultérieur';
+        barHtml = `<div style="position:absolute; left:12px; font-size:0.74rem; color:#94a3b8; font-style:italic;">${direction} (${formatFr(p.start)} → ${formatFr(p.end)})</div>`;
+      }
+
+      return `
+        <div class="gantt-row" style="grid-template-columns: ${colTemplate};">
+          <div class="gantt-row-label" onclick="openProjectModal(${p.id})">
+            <div class="gantt-row-title" title="${escapeHtml(p.name)}">${escapeHtml(p.name)}</div>
+            <div class="gantt-row-meta">
+              <span style="color:${theme.main}; font-weight:700;">● ${p.importance}</span>
+              <span><strong>${prog}%</strong> (${p.steps.filter(s => s.done).length}/${p.steps.length})</span>
+            </div>
+          </div>
+          <div class="gantt-timeline-track" style="grid-column: 2 / span ${daysInMonth}; grid-template-columns: repeat(${daysInMonth}, minmax(22px, 1fr));">
+            ${bgCells}
+            ${barHtml}
+          </div>
+        </div>
+      `;
+    }).join('');
+
+    container.innerHTML = `
+      <div class="gantt-table">
+        <div class="gantt-head" style="grid-template-columns: ${colTemplate};">${headerCells}</div>
+        ${rowsHtml}
+      </div>
+    `;
+  }
+
+  // 3. VUE LISTE DÉTAILLÉE & ÉTAPES
+  function renderProjectList() {
+    const container = document.getElementById('projectList');
+    if (projects.length === 0) {
+      container.innerHTML = `<p style="color:var(--text-muted); text-align:center; padding:30px;">Aucun projet enregistré. Utilisez le formulaire à gauche pour démarrer.</p>`;
+      return;
+    }
+
+    const sorted = [...projects].sort((a, b) => a.start.localeCompare(b.start));
+    container.innerHTML = sorted.map(p => {
+      const prog = getProgress(p);
+      const color = getImpTheme(p.importance).main;
+      return `
+        <div class="proj-card">
+          <div class="proj-top">
+            <div>
+              <span class="badge imp-${p.importance}">Priorité ${p.importance}</span>
+              <div class="proj-title">${escapeHtml(p.name)}</div>
+              <div class="proj-dates">📅 Du ${formatFr(p.start)} au ${formatFr(p.end)}</div>
+            </div>
+            <div class="card-actions" style="display:flex; gap:6px;">
+              <button class="btn-outline" style="padding:6px 10px;" onclick="editProject(${p.id})">✏️</button>
+              <button class="btn-danger" style="padding:6px 10px;" onclick="deleteProject(${p.id})">🗑️</button>
+            </div>
+          </div>
+
+          ${p.details ? `<div class="proj-desc">${escapeHtml(p.details)}</div>` : ''}
+
+          <div class="progress-wrap">
+            <div class="progress-head">
+              <span>Avancement des étapes</span>
+              <span style="color:${color};">${prog}%</span>
+            </div>
+            <div class="progress-track">
+              <div class="progress-fill" style="width:${prog}%; background:${color};"></div>
+            </div>
+          </div>
+
+          <div class="checklist">
+            ${p.steps.length ? p.steps.map((s, idx) => `
+              <div class="check-item ${s.done ? 'done' : ''}" onclick="toggleStep(${p.id}, ${idx})">
+                <input type="checkbox" ${s.done ? 'checked' : ''} readonly />
+                <span>${escapeHtml(s.text)}</span>
+              </div>
+            `).join('') : '<span style="font-size:0.8rem; color:var(--text-muted);">Aucune étape définie</span>'}
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  function openProjectModal(id) {
+    const p = projects.find(x => x.id === id);
+    if (!p) return;
+    const prog = getProgress(p);
+    const color = getImpTheme(p.importance).main;
+
+    document.getElementById('modalContent').innerHTML = `
+      <div style="display:flex; justify-content:space-between; align-items:start; gap:12px;">
+        <div>
+          <span class="badge imp-${p.importance}">Priorité ${p.importance}</span>
+          <h2 style="margin-top:6px; font-size:1.25rem;">${escapeHtml(p.name)}</h2>
+          <p style="font-size:0.85rem; color:var(--text-muted); margin-top:2px;">📅 Du ${formatFr(p.start)} au ${formatFr(p.end)}</p>
+        </div>
+        <button class="btn-outline" onclick="closeModal()">✕</button>
+      </div>
+
+      ${p.details ? `<p style="margin:14px 0; font-size:0.92rem; line-height:1.5; background:var(--surface-alt); padding:12px; border-radius:8px;">${escapeHtml(p.details)}</p>` : ''}
+
+      <div class="progress-wrap">
+        <div class="progress-head"><span>Avancement global</span><span>${prog}%</span></div>
+        <div class="progress-track"><div class="progress-fill" style="width:${prog}%; background:${color};"></div></div>
+      </div>
+
+      <label style="margin-top:14px;">Cliquez sur une étape pour mettre à jour l'avancement :</label>
+      <div class="checklist" style="margin-bottom:18px;">
+        ${p.steps.length ? p.steps.map((s, idx) => `
+          <div class="check-item ${s.done ? 'done' : ''}" onclick="toggleStep(${p.id}, ${idx})">
+            <input type="checkbox" ${s.done ? 'checked' : ''} readonly />
+            <span>${escapeHtml(s.text)}</span>
+          </div>
+        `).join('') : '<span style="font-size:0.85rem; color:var(--text-muted);">Aucune étape enregistrée.</span>'}
+      </div>
+
+      <div style="display:flex; justify-content:flex-end; gap:10px; border-top:1px solid var(--border); padding-top:14px;">
+        <button class="btn-danger" onclick="deleteProject(${p.id})">Supprimer</button>
+        <button class="btn-primary" onclick="editProject(${p.id})">Modifier le projet</button>
+      </div>
+    `;
+    document.getElementById('detailModal').classList.add('open');
+  }
+
+  function closeModal() {
+    document.getElementById('detailModal').classList.remove('open');
+  }
+
+  function renderKPIs() {
+    document.getElementById('kpiTotal').textContent = projects.length;
+    document.getElementById('kpiActive').textContent = projects.filter(p => getProgress(p) < 100).length;
+    document.getElementById('kpiUrgent').textContent = projects.filter(p => p.importance === 'Critique' || p.importance === 'Haute').length;
+    const avg = projects.length ? Math.round(projects.reduce((acc, p) => acc + getProgress(p), 0) / projects.length) : 0;
+    document.getElementById('kpiAvg').textContent = avg + '%';
+  }
+
+  function exportData() {
+    const blob = new Blob([JSON.stringify(projects, null, 2)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `sauvegarde_projets_${toIso(new Date())}.json`;
+    a.click();
+  }
+
+  function importData(e) {
+    const file = e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = ev => {
+      try {
+        const imported = JSON.parse(ev.target.result);
+        if (Array.isArray(imported)) {
+          projects = imported;
+          persist();
+          alert("Sauvegarde importée avec succès !");
+        }
+      } catch {
+        alert("Fichier JSON invalide.");
+      }
+    };
+    reader.readAsText(file);
+  }
+
+  function toIso(dt) {
+    return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+  }
+
+  function formatFr(iso) {
+    const [y, m, d] = iso.split('-');
+    return `${d}/${m}/${y}`;
+  }
+
+  function escapeHtml(str) {
+    return str.replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+  }
+
+  function renderAll() {
+    renderKPIs();
+    renderMonthViews();
+    renderProjectList();
+  }
+
+  setDefaultDates();
+  renderAll();
+</script>
+</body>
+</html>
