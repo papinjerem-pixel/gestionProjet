@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ProPilot — Gestion de Projet, Calendrier & Frise Gantt</title>
+  <title>HarkPilot — Gestion de Projet, Calendrier, Kanban & Frise Gantt</title>
   <style>
     :root {
       --bg: #f1f5f9;
@@ -39,7 +39,13 @@
       max-width: 420px; width: 100%; padding: 28px;
       box-shadow: 0 24px 50px rgba(0,0,0,0.35);
     }
-    .auth-card h2 { font-size: 1.3rem; margin-bottom: 4px; }
+    .auth-brand { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; }
+    .auth-logo-box {
+      padding: 5px 10px; border-radius: 10px;
+      background: #ffffff; border: 1px solid var(--border);
+      display: inline-flex; align-items: center; justify-content: center;
+    }
+    .auth-card h2 { font-size: 1.3rem; margin-bottom: 2px; }
     .auth-card p { font-size: 0.85rem; color: var(--text-muted); margin-bottom: 16px; line-height: 1.4; }
     .auth-tabs {
       display: grid; grid-template-columns: 1fr 1fr; background: #e2e8f0;
@@ -54,24 +60,25 @@
 
     /* Header */
     header {
-      background: #0f172a; color: #fff; padding: 16px 28px;
-      display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px;
+      background: #0f172a; color: #fff; padding: 14px 28px;
+      display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 14px;
       box-shadow: 0 2px 10px rgba(0,0,0,0.15);
     }
-    .brand { display: flex; align-items: center; gap: 12px; }
-    .brand-icon {
-      width: 36px; height: 36px; border-radius: 10px;
-      background: linear-gradient(135deg, #3b82f6, #8b5cf6);
-      display: grid; place-items: center; font-weight: 800; font-size: 18px;
+    .brand { display: flex; align-items: center; gap: 14px; }
+    .brand-logo-wrap {
+      background: #ffffff; border-radius: 10px; padding: 5px 11px;
+      display: inline-flex; align-items: center; justify-content: center;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.2);
     }
     .brand h1 { font-size: 1.2rem; font-weight: 700; letter-spacing: -0.02em; }
     .brand span { font-size: 0.8rem; color: #94a3b8; display: block; }
     .sync-badge { font-size: 0.78rem; color: #34d399; font-weight: 600; }
+    .sync-badge.offline { color: #fbbf24; }
 
-    .header-actions { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+    .header-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
     button {
-      cursor: pointer; border: none; border-radius: 8px; padding: 9px 15px;
-      font-size: 0.88rem; font-weight: 600; transition: all 0.15s ease;
+      cursor: pointer; border: none; border-radius: 8px; padding: 8px 12px;
+      font-size: 0.84rem; font-weight: 600; transition: all 0.15s ease;
       display: inline-flex; align-items: center; gap: 6px;
     }
     .btn-primary { background: var(--primary); color: #fff; }
@@ -82,24 +89,41 @@
     .btn-outline:hover { background: var(--surface-alt); }
     .btn-danger { background: #fee2e2; color: #b91c1c; }
     .btn-danger:hover { background: #fecaca; }
+    .btn-xs { padding: 3px 7px; font-size: 0.74rem; border-radius: 6px; }
+
+    /* Bandeau restauration */
+    #undoBanner {
+      position: fixed; bottom: 20px; right: 24px; z-index: 150;
+      background: #0f172a; color: #fff; border: 1px solid #334155;
+      padding: 12px 16px; border-radius: 10px; box-shadow: 0 12px 28px rgba(0,0,0,0.28);
+      display: none; align-items: center; gap: 12px; font-size: 0.85rem;
+    }
 
     /* KPI Bar */
     .kpi-grid {
-      display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-      gap: 16px; padding: 20px 28px 0;
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+      gap: 14px; padding: 18px 28px 0;
     }
     .kpi-card {
-      background: var(--surface); border-radius: var(--radius); padding: 16px 20px;
+      background: var(--surface); border-radius: var(--radius); padding: 14px 18px;
       border: 1px solid var(--border); box-shadow: var(--shadow);
       display: flex; justify-content: space-between; align-items: center;
     }
-    .kpi-label { font-size: 0.8rem; color: var(--text-muted); font-weight: 600; text-transform: uppercase; }
-    .kpi-val { font-size: 1.65rem; font-weight: 800; margin-top: 4px; }
+    .kpi-label { font-size: 0.75rem; color: var(--text-muted); font-weight: 700; text-transform: uppercase; }
+    .kpi-val { font-size: 1.55rem; font-weight: 800; margin-top: 3px; }
+
+    /* Barre de filtres & templates */
+    .filter-bar {
+      display: grid; grid-template-columns: 2fr 1fr 1fr auto auto; gap: 10px;
+      padding: 14px 20px; border-bottom: 1px solid var(--border); background: #fff;
+      align-items: center;
+    }
+    @media (max-width: 960px) { .filter-bar { grid-template-columns: 1fr; } }
 
     /* Main Layout */
     main {
-      display: grid; grid-template-columns: 350px 1fr; gap: 22px;
-      padding: 20px 28px 28px; flex: 1; align-items: start;
+      display: grid; grid-template-columns: 370px 1fr; gap: 22px;
+      padding: 18px 28px 28px; flex: 1; align-items: start;
     }
     @media (max-width: 1100px) { main { grid-template-columns: 1fr; } }
 
@@ -109,38 +133,45 @@
     }
     .panel-header {
       padding: 14px 20px; border-bottom: 1px solid var(--border);
-      display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;
+      display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;
       background: var(--surface-alt);
     }
     .panel-header h2 { font-size: 1rem; font-weight: 700; }
     .panel-body { padding: 20px; }
 
     /* Form */
-    .form-group { margin-bottom: 14px; }
-    label { display: block; font-size: 0.82rem; font-weight: 600; margin-bottom: 5px; color: #334155; }
+    .form-group { margin-bottom: 13px; }
+    label { display: block; font-size: 0.8rem; font-weight: 600; margin-bottom: 5px; color: #334155; }
     input[type="text"], input[type="date"], input[type="email"], input[type="password"], select, textarea {
-      width: 100%; padding: 9px 12px; border: 1px solid var(--border); border-radius: 8px;
-      font-size: 0.9rem; background: #fff; color: var(--text); transition: border 0.15s;
+      width: 100%; padding: 8px 11px; border: 1px solid var(--border); border-radius: 8px;
+      font-size: 0.88rem; background: #fff; color: var(--text); transition: border 0.15s;
     }
     input:focus, select:focus, textarea:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px rgba(37,99,235,0.12); }
-    textarea { resize: vertical; min-height: 70px; }
+    textarea { resize: vertical; min-height: 65px; }
     .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 
-    .step-input-row { display: flex; gap: 8px; margin-bottom: 8px; }
-    .steps-draft { display: flex; flex-direction: column; gap: 6px; max-height: 150px; overflow-y: auto; }
+    .step-builder { display: flex; flex-direction: column; gap: 8px; margin-bottom: 8px; }
+    .step-meta-row { display: grid; grid-template-columns: 1fr 1fr auto; gap: 8px; }
+    .steps-draft { display: flex; flex-direction: column; gap: 6px; max-height: 185px; overflow-y: auto; }
     .step-chip {
-      display: flex; justify-content: space-between; align-items: center;
+      display: flex; justify-content: space-between; align-items: center; gap: 8px;
       background: var(--surface-alt); border: 1px solid var(--border);
-      padding: 6px 10px; border-radius: 6px; font-size: 0.85rem;
+      padding: 7px 10px; border-radius: 6px; font-size: 0.82rem;
     }
-    .step-chip button { padding: 2px 6px; background: transparent; color: #ef4444; font-size: 1rem; }
+    .step-chip.dragging { opacity: 0.45; border-style: dashed; }
+    .step-chip.warn-date { border-color: #f59e0b; background: #fffbeb; }
+    .step-chip-sub { font-size: 0.72rem; color: var(--text-muted); }
+    .step-warn-txt { font-size: 0.72rem; color: #b45309; font-weight: 700; }
+    .step-actions { display: flex; align-items: center; gap: 2px; }
+    .step-actions button { padding: 2px 6px; background: transparent; color: #475569; font-size: 0.85rem; }
+    .step-actions button.del-btn { color: #ef4444; font-size: 1rem; }
 
     /* Navigation & Tabs */
-    .cal-controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-    .month-title { font-size: 1.02rem; font-weight: 700; min-width: 155px; text-align: center; text-transform: capitalize; }
-    .view-tabs { display: flex; background: #e2e8f0; padding: 3px; border-radius: 8px; gap: 2px; }
+    .cal-controls { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .month-title { font-size: 0.95rem; font-weight: 700; min-width: 150px; text-align: center; text-transform: capitalize; }
+    .view-tabs { display: flex; background: #e2e8f0; padding: 3px; border-radius: 8px; gap: 2px; flex-wrap: wrap; }
     .view-tab {
-      padding: 6px 12px; border-radius: 6px; font-size: 0.82rem; font-weight: 600;
+      padding: 6px 11px; border-radius: 6px; font-size: 0.8rem; font-weight: 600;
       background: transparent; color: #475569;
     }
     .view-tab.active { background: #fff; color: var(--text); box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
@@ -172,11 +203,12 @@
     }
 
     .cal-event {
-      font-size: 0.75rem; font-weight: 600; padding: 4px 7px; border-radius: 5px;
+      font-size: 0.74rem; font-weight: 600; padding: 4px 7px; border-radius: 5px;
       cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
       border-left: 3px solid transparent; transition: transform 0.1s;
     }
     .cal-event:hover { transform: scale(1.02); }
+    .cal-event.late { outline: 1px solid #ef4444; }
     .imp-Critique { background: var(--critique-bg); color: #991b1b; border-left-color: var(--critique); }
     .imp-Haute { background: var(--haute-bg); color: #92400e; border-left-color: var(--haute); }
     .imp-Normale { background: var(--normale-bg); color: #1e40af; border-left-color: var(--normale); }
@@ -195,7 +227,7 @@
       position: sticky; left: 0; z-index: 6; display: flex; align-items: center;
     }
     .gantt-day-cell {
-      text-align: center; padding: 6px 2px; font-size: 0.72rem; font-weight: 600;
+      text-align: center; padding: 6px 2px; font-size: 0.7rem; font-weight: 600;
       color: var(--text-muted); border-right: 1px solid #f1f5f9;
       display: flex; flex-direction: column; justify-content: center; line-height: 1.25;
     }
@@ -211,7 +243,7 @@
     }
     .gantt-row:hover .gantt-row-label { background: #f8fafc; }
     .gantt-row-title { font-size: 0.85rem; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .gantt-row-meta { font-size: 0.72rem; color: var(--text-muted); display: flex; justify-content: space-between; }
+    .gantt-row-meta { font-size: 0.72rem; color: var(--text-muted); display: flex; justify-content: space-between; gap: 6px; }
 
     .gantt-timeline-track { position: relative; display: grid; align-items: center; min-height: 52px; }
     .gantt-bg-cell { height: 100%; border-right: 1px solid #f1f5f9; }
@@ -227,15 +259,41 @@
     .gantt-bar-text {
       position: absolute; inset: 0; padding: 0 9px;
       display: flex; align-items: center; justify-content: space-between;
-      font-size: 0.74rem; font-weight: 700; white-space: nowrap; overflow: hidden;
+      font-size: 0.73rem; font-weight: 700; white-space: nowrap; overflow: hidden;
     }
+
+    /* KANBAN VIEW */
+    .kanban-board {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; padding: 20px;
+      align-items: start;
+    }
+    @media (max-width: 900px) { .kanban-board { grid-template-columns: 1fr; } }
+    .kanban-col {
+      background: var(--surface-alt); border: 1px solid var(--border);
+      border-radius: 10px; padding: 12px; display: flex; flex-direction: column; gap: 10px;
+    }
+    .kanban-col-head {
+      display: flex; justify-content: space-between; align-items: center;
+      font-size: 0.84rem; font-weight: 700; padding-bottom: 6px; border-bottom: 1px solid var(--border);
+    }
+    .kanban-card {
+      background: #fff; border: 1px solid var(--border); border-radius: 8px;
+      padding: 12px; cursor: pointer; box-shadow: 0 1px 4px rgba(15,23,42,0.05);
+      transition: transform 0.12s;
+    }
+    .kanban-card:hover { transform: translateY(-2px); }
+    .kanban-card.late { border-color: #fca5a5; }
 
     /* Project Cards List */
     .project-list { display: flex; flex-direction: column; gap: 14px; padding: 20px; }
     .proj-card { border: 1px solid var(--border); border-radius: 10px; padding: 16px; background: #fff; }
+    .proj-card.late { border-color: #fca5a5; background: #fffafa; }
     .proj-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
-    .badge { font-size: 0.72rem; font-weight: 700; padding: 3px 9px; border-radius: 99px; text-transform: uppercase; }
-    .proj-title { font-size: 1.05rem; font-weight: 700; margin-top: 4px; }
+    .badges-row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+    .badge { font-size: 0.7rem; font-weight: 700; padding: 3px 9px; border-radius: 99px; text-transform: uppercase; }
+    .badge-late { background: #fee2e2; color: #b91c1c; }
+    .badge-shared { background: #e0e7ff; color: #3730a3; }
+    .proj-title { font-size: 1.05rem; font-weight: 700; margin-top: 5px; }
     .proj-dates { font-size: 0.82rem; color: var(--text-muted); margin-top: 2px; }
     .proj-desc { font-size: 0.88rem; color: #334155; margin: 10px 0; line-height: 1.45; }
 
@@ -246,11 +304,20 @@
 
     .checklist { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
     .check-item {
-      display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px;
+      display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px;
       background: var(--surface-alt); border: 1px solid var(--border); border-radius: 6px;
       font-size: 0.82rem; cursor: pointer; user-select: none;
     }
     .check-item.done { background: #ecfdf5; border-color: #a7f3d0; color: #065f46; text-decoration: line-through; }
+    .check-item.warn-date { border-color: #f59e0b; background: #fffbeb; }
+    .step-tag { font-size: 0.72rem; color: var(--text-muted); text-decoration: none; }
+    .step-warn-badge { font-size: 0.7rem; color: #b45309; font-weight: 700; text-decoration: none; }
+
+    .history-box {
+      margin-top: 12px; padding-top: 10px; border-top: 1px dashed var(--border);
+      font-size: 0.76rem; color: var(--text-muted);
+    }
+    .history-list { list-style: none; display: flex; flex-direction: column; gap: 3px; margin-top: 4px; max-height: 90px; overflow-y: auto; }
 
     /* Modal */
     .modal-backdrop {
@@ -258,7 +325,21 @@
       display: none; place-items: center; padding: 20px; z-index: 100;
     }
     .modal-backdrop.open { display: grid; }
-    .modal { background: #fff; border-radius: 14px; max-width: 540px; width: 100%; padding: 24px; }
+    .modal { background: #fff; border-radius: 14px; max-width: 580px; width: 100%; padding: 24px; max-height: 90vh; overflow-y: auto; }
+
+    /* Impression PDF */
+    @media print {
+      body { background: #fff; }
+      #authScreen, #undoBanner, .header-actions, .panel:first-child, .filter-bar, .view-tabs, .cal-controls, .modal-backdrop {
+        display: none !important;
+      }
+      header { background: #fff; color: #0f172a; box-shadow: none; border-bottom: 2px solid #0f172a; padding: 10px 0; }
+      .brand span, .sync-badge { color: #334155 !important; }
+      .kpi-grid { padding: 12px 0; }
+      main { grid-template-columns: 1fr; padding: 0; }
+      .panel { box-shadow: none; border: none; }
+      .proj-card { break-inside: avoid; }
+    }
   </style>
 </head>
 <body>
@@ -266,10 +347,25 @@
 <!-- ÉCRAN DE CONNEXION / CRÉATION DE COMPTE -->
 <div id="authScreen">
   <div class="auth-card">
-    <div style="display:flex; align-items:center; gap:10px; margin-bottom:12px;">
-      <div class="brand-icon">P</div>
+    <div class="auth-brand">
+      <div class="auth-logo-box">
+        <svg viewBox="0 0 230 66" height="34" aria-label="Logo HarkPilot" style="display:block;">
+          <path d="M10 8 H23 V25 H38 V8 H51 V52 H38 V35 H23 V52 H10 Z" fill="#0b2545"/>
+          <rect x="57" y="21" width="3" height="31" rx="1.5" fill="#94a3b8"/>
+          <rect x="64" y="22" width="32" height="6.5" rx="3.25" fill="#1d6fd6"/>
+          <rect x="64" y="32" width="26" height="6.5" rx="3.25" fill="#38bdf8"/>
+          <rect x="64" y="42" width="21" height="6.5" rx="3.25" fill="#22c55e"/>
+          <circle cx="99" cy="45.5" r="9.5" fill="#22c55e"/>
+          <path d="M95 45.5 L98 48.5 L103.5 42.5" stroke="#ffffff" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M5 47 Q56 26 113 12" stroke="#1d6fd6" stroke-width="5.5" fill="none" stroke-linecap="round"/>
+          <polygon points="108,5 130,10 113,24" fill="#f97316"/>
+          <text x="122" y="44" font-family="Segoe UI, system-ui, sans-serif" font-size="22" font-weight="800" letter-spacing="-0.5">
+            <tspan fill="#0b2545">Hark</tspan><tspan fill="#f97316">Pilot</tspan>
+          </text>
+        </svg>
+      </div>
       <div>
-        <h2>ProPilot Cloud</h2>
+        <h2>HarkPilot Cloud</h2>
       </div>
     </div>
 
@@ -305,9 +401,24 @@
 <div id="appShell" style="display:none; flex:1; flex-direction:column;">
   <header>
     <div class="brand">
-      <div class="brand-icon">P</div>
+      <div class="brand-logo-wrap">
+        <svg viewBox="0 0 230 66" height="36" aria-label="Logo HarkPilot" style="display:block;">
+          <path d="M10 8 H23 V25 H38 V8 H51 V52 H38 V35 H23 V52 H10 Z" fill="#0b2545"/>
+          <rect x="57" y="21" width="3" height="31" rx="1.5" fill="#94a3b8"/>
+          <rect x="64" y="22" width="32" height="6.5" rx="3.25" fill="#1d6fd6"/>
+          <rect x="64" y="32" width="26" height="6.5" rx="3.25" fill="#38bdf8"/>
+          <rect x="64" y="42" width="21" height="6.5" rx="3.25" fill="#22c55e"/>
+          <circle cx="99" cy="45.5" r="9.5" fill="#22c55e"/>
+          <path d="M95 45.5 L98 48.5 L103.5 42.5" stroke="#ffffff" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M5 47 Q56 26 113 12" stroke="#1d6fd6" stroke-width="5.5" fill="none" stroke-linecap="round"/>
+          <polygon points="108,5 130,10 113,24" fill="#f97316"/>
+          <text x="122" y="44" font-family="Segoe UI, system-ui, sans-serif" font-size="22" font-weight="800" letter-spacing="-0.5">
+            <tspan fill="#0b2545">Hark</tspan><tspan fill="#f97316">Pilot</tspan>
+          </text>
+        </svg>
+      </div>
       <div>
-        <h1>ProPilot — Gestion de Projets</h1>
+        <h1>HarkPilot</h1>
         <span class="sync-badge" id="syncStatus">☁️ Synchronisé avec Firebase</span>
       </div>
     </div>
@@ -316,6 +427,9 @@
         ⬆ Import JSON <input type="file" accept=".json" onchange="importData(event)" hidden />
       </label>
       <button class="btn-ghost" onclick="exportData()">⬇ Export JSON</button>
+      <button class="btn-ghost" onclick="exportCsv()">📊 Export CSV</button>
+      <button class="btn-ghost" onclick="window.print()">🖨️ PDF</button>
+      <button class="btn-ghost" onclick="openProfileModal()">👤 Profil</button>
       <button class="btn-ghost" onclick="logoutUser()">Déconnexion</button>
     </div>
   </header>
@@ -323,19 +437,23 @@
   <section class="kpi-grid">
     <div class="kpi-card">
       <div><div class="kpi-label">Total Projets</div><div class="kpi-val" id="kpiTotal">0</div></div>
-      <div style="font-size:1.6rem;">📁</div>
+      <div style="font-size:1.5rem;">📁</div>
     </div>
     <div class="kpi-card">
       <div><div class="kpi-label">En Cours</div><div class="kpi-val" id="kpiActive" style="color:#2563eb;">0</div></div>
-      <div style="font-size:1.6rem;">⚡</div>
+      <div style="font-size:1.5rem;">⚡</div>
     </div>
     <div class="kpi-card">
-      <div><div class="kpi-label">Priorité Critique / Haute</div><div class="kpi-val" id="kpiUrgent" style="color:#ef4444;">0</div></div>
-      <div style="font-size:1.6rem;">🔥</div>
+      <div><div class="kpi-label">En Retard</div><div class="kpi-val" id="kpiLate" style="color:#dc2626;">0</div></div>
+      <div style="font-size:1.5rem;">⏰</div>
+    </div>
+    <div class="kpi-card">
+      <div><div class="kpi-label">Priorité Critique / Haute</div><div class="kpi-val" id="kpiUrgent" style="color:#f59e0b;">0</div></div>
+      <div style="font-size:1.5rem;">🔥</div>
     </div>
     <div class="kpi-card">
       <div><div class="kpi-label">Avancement Global</div><div class="kpi-val" id="kpiAvg" style="color:#10b981;">0%</div></div>
-      <div style="font-size:1.6rem;">📈</div>
+      <div style="font-size:1.5rem;">📈</div>
     </div>
   </section>
 
@@ -343,7 +461,10 @@
     <section class="panel">
       <div class="panel-header">
         <h2 id="formTitle">➕ Nouveau Projet</h2>
-        <button class="btn-outline" id="btnCancelEdit" style="display:none; padding:4px 10px; font-size:0.78rem;" onclick="resetForm()">Annuler</button>
+        <div style="display:flex; gap:6px;">
+          <button type="button" class="btn-outline" style="padding:4px 9px; font-size:0.75rem;" onclick="saveCurrentAsTemplate()">📑 Modèle</button>
+          <button class="btn-outline" id="btnCancelEdit" style="display:none; padding:4px 10px; font-size:0.78rem;" onclick="resetForm()">Annuler</button>
+        </div>
       </div>
       <div class="panel-body">
         <form id="projectForm" onsubmit="saveProject(event)">
@@ -362,18 +483,22 @@
             </select>
           </div>
           <div class="row-2 form-group">
-            <div><label>Date de début *</label><input type="date" id="pStart" required /></div>
-            <div><label>Date de fin *</label><input type="date" id="pEnd" required /></div>
+            <div><label>Date de début *</label><input type="date" id="pStart" required onchange="renderDraftSteps()" /></div>
+            <div><label>Date de fin *</label><input type="date" id="pEnd" required onchange="renderDraftSteps()" /></div>
           </div>
           <div class="form-group">
             <label>Détails du projet</label>
             <textarea id="pDetails"></textarea>
           </div>
           <div class="form-group">
-            <label>Étapes clés</label>
-            <div class="step-input-row">
-              <input type="text" id="stepInput" placeholder="Ajouter une étape..." onkeydown="if(event.key==='Enter'){event.preventDefault();addDraftStep();}" />
-              <button type="button" class="btn-outline" onclick="addDraftStep()">+</button>
+            <label>Étapes clés (glisser-déposer ou ↑/↓)</label>
+            <div class="step-builder">
+              <input type="text" id="stepInput" placeholder="Intitulé de l'étape..." onkeydown="if(event.key==='Enter'){event.preventDefault();addDraftStep();}" />
+              <div class="step-meta-row">
+                <input type="date" id="stepDue" title="Échéance de l'étape" />
+                <input type="text" id="stepOwner" placeholder="Responsable" />
+                <button type="button" class="btn-outline" onclick="addDraftStep()">+</button>
+              </div>
             </div>
             <div class="steps-draft" id="stepsDraft"></div>
           </div>
@@ -389,9 +514,15 @@
         <div class="view-tabs">
           <button class="view-tab active" id="tabCal" onclick="switchView('calendar')">📅 Calendrier</button>
           <button class="view-tab" id="tabGantt" onclick="switchView('gantt')">📏 Frise Gantt</button>
+          <button class="view-tab" id="tabKanban" onclick="switchView('kanban')">📌 Kanban</button>
           <button class="view-tab" id="tabList" onclick="switchView('list')">📊 Avancement & Étapes</button>
         </div>
         <div class="cal-controls" id="calNav">
+          <select id="ganttScale" onchange="changeGanttScale(this.value)" style="width:auto; padding:6px 9px; font-size:0.8rem; font-weight:600;">
+            <option value="month" selected>Vue Mois</option>
+            <option value="weeks">Vue 8 Semaines</option>
+            <option value="quarter">Vue Trimestre</option>
+          </select>
           <button class="btn-outline" onclick="changeMonth(-1)">◀</button>
           <div class="month-title" id="monthLabel"></div>
           <button class="btn-outline" onclick="changeMonth(1)">▶</button>
@@ -399,11 +530,38 @@
         </div>
       </div>
 
+      <div class="filter-bar">
+        <input type="text" id="filterSearch" placeholder="🔍 Rechercher un projet, détail ou responsable..." oninput="renderAll()" />
+        <select id="filterPriority" onchange="renderAll()">
+          <option value="all">Toutes priorités</option>
+          <option value="Critique">Critique</option>
+          <option value="Haute">Haute</option>
+          <option value="Normale">Normale</option>
+          <option value="Basse">Basse</option>
+        </select>
+        <select id="filterStatus" onchange="renderAll()">
+          <option value="all">Tous statuts</option>
+          <option value="active">En cours (&lt; 100%)</option>
+          <option value="late">En retard</option>
+          <option value="done">Terminés (100%)</option>
+        </select>
+        <select id="templateSelect" onchange="applyTemplateFromSelect(this)" style="font-size:0.82rem;">
+          <option value="">📑 Depuis un modèle...</option>
+        </select>
+        <button type="button" class="btn-outline" onclick="resetFilters()">Réinitialiser</button>
+      </div>
+
       <div id="calendarView"><div class="cal-grid" id="calendarGrid"></div></div>
       <div id="ganttView" style="display:none;"><div class="gantt-wrapper" id="ganttContainer"></div></div>
+      <div id="kanbanView" style="display:none;"><div class="kanban-board" id="kanbanBoard"></div></div>
       <div id="listView" style="display:none;"><div class="project-list" id="projectList"></div></div>
     </section>
   </main>
+</div>
+
+<div id="undoBanner">
+  <span id="undoText">Projet supprimé.</span>
+  <button type="button" class="btn-primary btn-xs" onclick="restoreDeletedProject()">↩ Annuler la suppression</button>
 </div>
 
 <div class="modal-backdrop" id="detailModal" onclick="if(event.target===this)closeModal()">
@@ -412,8 +570,28 @@
 
 <script type="module">
   import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-  import { getAuth, signInWithEmailAndPassword, createUserWithEmailAndPassword, updateProfile, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-  import { getFirestore, collection, doc, setDoc, deleteDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+  import {
+    getAuth,
+    signInWithEmailAndPassword,
+    createUserWithEmailAndPassword,
+    updateProfile,
+    sendPasswordResetEmail,
+    deleteUser,
+    signOut,
+    onAuthStateChanged
+  } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+  import {
+    getFirestore,
+    collection,
+    collectionGroup,
+    query,
+    where,
+    doc,
+    setDoc,
+    deleteDoc,
+    getDocs,
+    onSnapshot
+  } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
   const firebaseConfig = {
     apiKey: "AIzaSyDOErwAqxHGT4PY_LEEkDhL2lpgh-tTNQA",
@@ -431,10 +609,51 @@
 
   let authMode = "login";
   let currentUser = null;
-  let unsubscribeProjects = null;
+  let unsubscribeOwn = null;
+  let unsubscribeShared = null;
+  let unsubscribeTemplates = null;
+  let ownProjects = [];
+  let sharedProjects = [];
   let projects = [];
+  let templates = [];
   let draftSteps = [];
+  let draggedDraftIdx = null;
   let currentDate = new Date();
+  let ganttScale = "month";
+  let isSyncing = false;
+  let lastDeleted = null;
+  let undoTimer = null;
+
+  function mergeProjectsList() {
+    const map = new Map();
+    for (const p of ownProjects) map.set(String(p.id), { ...p, _ownerUid: currentUser?.uid, _isShared: false });
+    for (const sp of sharedProjects) {
+      if (!map.has(String(sp.id))) {
+        map.set(String(sp.id), { ...sp, _isShared: true });
+      }
+    }
+    projects = Array.from(map.values());
+    renderAll();
+  }
+
+  function updateSyncBadge(customMsg = null) {
+    const badge = document.getElementById("syncStatus");
+    if (!badge || !currentUser) return;
+    const label = currentUser.displayName ? `${currentUser.displayName} (${currentUser.email})` : currentUser.email;
+    if (!navigator.onLine) {
+      badge.className = "sync-badge offline";
+      badge.textContent = "⚠️ Hors ligne — " + label;
+    } else if (isSyncing) {
+      badge.className = "sync-badge offline";
+      badge.textContent = "⏳ Sauvegarde Cloud... — " + label;
+    } else {
+      badge.className = "sync-badge";
+      badge.textContent = customMsg || ("☁️ Synchronisé — " + label);
+    }
+  }
+
+  window.addEventListener("online", () => updateSyncBadge());
+  window.addEventListener("offline", () => updateSyncBadge());
 
   window.setAuthMode = function(mode) {
     authMode = mode;
@@ -489,29 +708,148 @@
 
   onAuthStateChanged(auth, (user) => {
     currentUser = user;
-    if (unsubscribeProjects) { unsubscribeProjects(); unsubscribeProjects = null; }
+    if (unsubscribeOwn) { unsubscribeOwn(); unsubscribeOwn = null; }
+    if (unsubscribeShared) { unsubscribeShared(); unsubscribeShared = null; }
+    if (unsubscribeTemplates) { unsubscribeTemplates(); unsubscribeTemplates = null; }
 
     if (user) {
       document.getElementById("authScreen").style.display = "none";
       document.getElementById("appShell").style.display = "flex";
-      const userLabel = user.displayName ? `${user.displayName} (${user.email})` : user.email;
-      const colRef = collection(db, "users", user.uid, "projects");
-      unsubscribeProjects = onSnapshot(colRef, (snap) => {
-        projects = snap.docs.map(d => d.data());
-        document.getElementById("syncStatus").textContent = "☁️ Espace : " + userLabel;
-        renderAll();
+      updateSyncBadge();
+
+      const ownCol = collection(db, "users", user.uid, "projects");
+      unsubscribeOwn = onSnapshot(ownCol, (snap) => {
+        ownProjects = snap.docs.map(d => ({ ...d.data(), _ownerUid: user.uid, _docId: d.id }));
+        isSyncing = false;
+        updateSyncBadge();
+        mergeProjectsList();
+      });
+
+      if (user.email) {
+        const sharedQ = query(collectionGroup(db, "projects"), where("sharedWith", "array-contains", user.email.toLowerCase()));
+        unsubscribeShared = onSnapshot(sharedQ, (snap) => {
+          sharedProjects = snap.docs
+            .filter(d => !d.ref.path.startsWith(`users/${user.uid}/`))
+            .map(d => {
+              const parts = d.ref.path.split("/");
+              return { ...d.data(), _ownerUid: parts[1], _docId: d.id };
+            });
+          mergeProjectsList();
+        }, () => {
+          sharedProjects = [];
+          mergeProjectsList();
+        });
+      }
+
+      const tplCol = collection(db, "users", user.uid, "templates");
+      unsubscribeTemplates = onSnapshot(tplCol, (snap) => {
+        templates = snap.docs.map(d => d.data());
+        renderTemplateSelect();
       });
     } else {
+      ownProjects = [];
+      sharedProjects = [];
       projects = [];
+      templates = [];
       document.getElementById("appShell").style.display = "none";
       document.getElementById("authScreen").style.display = "grid";
     }
   });
 
+  function renderTemplateSelect() {
+    const sel = document.getElementById("templateSelect");
+    if (!sel) return;
+    sel.innerHTML = `<option value="">📑 Depuis un modèle (${templates.length})...</option>` +
+      templates.map(t => `<option value="${t.id}">${escapeHtml(t.name)}</option>`).join("");
+  }
+
+  window.saveCurrentAsTemplate = async function() {
+    if (!currentUser) return;
+    const name = (document.getElementById("pName").value || "").trim();
+    if (!name) { alert("Saisis d'abord un nom de projet pour créer un modèle."); return; }
+    const tplId = Date.now();
+    const tpl = {
+      id: tplId,
+      name,
+      importance: document.getElementById("pImportance").value,
+      details: document.getElementById("pDetails").value.trim(),
+      steps: draftSteps.map(s => ({ text: s.text, due: s.due || "", owner: s.owner || "", done: false }))
+    };
+    isSyncing = true;
+    updateSyncBadge();
+    await setDoc(doc(db, "users", currentUser.uid, "templates", String(tplId)), tpl);
+    isSyncing = false;
+    updateSyncBadge();
+    alert(`Modèle "${name}" enregistré !`);
+  };
+
+  window.applyTemplateFromSelect = function(sel) {
+    const tplId = Number(sel.value);
+    sel.value = "";
+    if (!tplId) return;
+    const tpl = templates.find(t => t.id === tplId);
+    if (!tpl) return;
+    document.getElementById("editId").value = "";
+    document.getElementById("pName").value = tpl.name;
+    document.getElementById("pImportance").value = tpl.importance || "Normale";
+    document.getElementById("pDetails").value = tpl.details || "";
+    setDefaultDates();
+    draftSteps = (tpl.steps || []).map(s => ({ ...s, done: false }));
+    renderDraftSteps();
+  };
+
   function getProgress(p) {
     if (!p.steps || p.steps.length === 0) return 0;
     return Math.round((p.steps.filter(s => s.done).length / p.steps.length) * 100);
   }
+
+  function isProjectLate(p) {
+    const today = toIso(new Date());
+    return Boolean(p.end && p.end < today && getProgress(p) < 100);
+  }
+
+  function isStepPastProjectEnd(step, projectEnd) {
+    return Boolean(step?.due && projectEnd && step.due > projectEnd);
+  }
+
+  function canEditProject(p) {
+    if (!currentUser) return false;
+    if (!p._ownerUid || p._ownerUid === currentUser.uid) return true;
+    const editors = Array.isArray(p.sharedEditors) ? p.sharedEditors.map(e => e.toLowerCase()) : [];
+    return editors.includes((currentUser.email || "").toLowerCase());
+  }
+
+  function getFilteredProjects() {
+    const q = (document.getElementById("filterSearch")?.value || "").trim().toLowerCase();
+    const prio = document.getElementById("filterPriority")?.value || "all";
+    const status = document.getElementById("filterStatus")?.value || "all";
+
+    return projects.filter(p => {
+      if (prio !== "all" && p.importance !== prio) return false;
+      const prog = getProgress(p);
+      const late = isProjectLate(p);
+      if (status === "active" && prog >= 100) return false;
+      if (status === "done" && prog < 100) return false;
+      if (status === "late" && !late) return false;
+
+      if (q) {
+        const inName = (p.name || "").toLowerCase().includes(q);
+        const inDetails = (p.details || "").toLowerCase().includes(q);
+        const inSteps = (p.steps || []).some(s =>
+          (s.text || "").toLowerCase().includes(q) || (s.owner || "").toLowerCase().includes(q)
+        );
+        if (!inName && !inDetails && !inSteps) return false;
+      }
+      return true;
+    });
+  }
+
+  window.resetFilters = function() {
+    document.getElementById("filterSearch").value = "";
+    document.getElementById("filterPriority").value = "all";
+    document.getElementById("filterStatus").value = "all";
+    renderAll();
+  };
 
   function getImpTheme(imp) {
     return {
@@ -522,12 +860,47 @@
     }[imp] || { main: '#3b82f6', light: '#bfdbfe', text: '#1e3a8a' };
   }
 
+  function addHistoryEntry(p, message) {
+    const hist = Array.isArray(p.history) ? [...p.history] : [];
+    const now = new Date();
+    const stamp = `${now.toLocaleDateString("fr-FR")} ${now.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}`;
+    const actor = currentUser?.displayName || currentUser?.email || "";
+    hist.unshift({ date: stamp, text: actor ? `${message} (${actor})` : message });
+    return hist.slice(0, 25);
+  }
+
+  function stripInternalFields(obj) {
+    const copy = { ...obj };
+    delete copy._ownerUid;
+    delete copy._docId;
+    delete copy._isShared;
+    return copy;
+  }
+
+  async function persistProject(payload, targetOwnerUid = null) {
+    if (!currentUser) return;
+    const ownerUid = targetOwnerUid || payload._ownerUid || currentUser.uid;
+    const docId = String(payload._docId || payload.id);
+    isSyncing = true;
+    updateSyncBadge();
+    await setDoc(doc(db, "users", ownerUid, "projects", docId), stripInternalFields(payload));
+  }
+
   window.addDraftStep = function() {
     const input = document.getElementById('stepInput');
+    const dueInput = document.getElementById('stepDue');
+    const ownerInput = document.getElementById('stepOwner');
     const val = input.value.trim();
     if (!val) return;
-    draftSteps.push({ text: val, done: false });
+    draftSteps.push({
+      text: val,
+      due: dueInput.value || '',
+      owner: ownerInput.value.trim() || '',
+      done: false
+    });
     input.value = '';
+    dueInput.value = '';
+    ownerInput.value = '';
     renderDraftSteps();
   };
 
@@ -536,14 +909,45 @@
     renderDraftSteps();
   };
 
+  window.moveDraftStep = function(idx, delta) {
+    const target = idx + delta;
+    if (target < 0 || target >= draftSteps.length) return;
+    const temp = draftSteps[idx];
+    draftSteps[idx] = draftSteps[target];
+    draftSteps[target] = temp;
+    renderDraftSteps();
+  };
+
   function renderDraftSteps() {
-    document.getElementById('stepsDraft').innerHTML = draftSteps.map((s, i) => `
-      <div class="step-chip">
-        <span>${i + 1}. ${escapeHtml(s.text)}</span>
-        <button type="button" onclick="removeDraftStep(${i})">×</button>
-      </div>
-    `).join('');
+    const projEnd = document.getElementById("pEnd")?.value || "";
+    document.getElementById('stepsDraft').innerHTML = draftSteps.map((s, i) => {
+      const warn = isStepPastProjectEnd(s, projEnd);
+      const meta = [s.owner ? `👤 ${escapeHtml(s.owner)}` : '', s.due ? `📅 ${formatFr(s.due)}` : ''].filter(Boolean).join(' · ');
+      return `
+        <div class="step-chip ${warn ? 'warn-date' : ''}" draggable="true"
+             ondragstart="dragDraftStart(${i})" ondragover="event.preventDefault()" ondrop="dragDraftDrop(${i})">
+          <div>
+            <div>⋮⋮ ${i + 1}. ${escapeHtml(s.text)}</div>
+            ${meta ? `<div class="step-chip-sub">${meta}</div>` : ''}
+            ${warn ? `<div class="step-warn-txt">⚠️ Échéance après la fin du projet</div>` : ''}
+          </div>
+          <div class="step-actions">
+            <button type="button" title="Monter" onclick="moveDraftStep(${i}, -1)">↑</button>
+            <button type="button" title="Descendre" onclick="moveDraftStep(${i}, 1)">↓</button>
+            <button type="button" class="del-btn" title="Supprimer" onclick="removeDraftStep(${i})">×</button>
+          </div>
+        </div>`;
+    }).join('');
   }
+
+  window.dragDraftStart = function(idx) { draggedDraftIdx = idx; };
+  window.dragDraftDrop = function(targetIdx) {
+    if (draggedDraftIdx === null || draggedDraftIdx === targetIdx) return;
+    const item = draftSteps.splice(draggedDraftIdx, 1)[0];
+    draftSteps.splice(targetIdx, 0, item);
+    draggedDraftIdx = null;
+    renderDraftSteps();
+  };
 
   window.saveProject = async function(e) {
     e.preventDefault();
@@ -553,23 +957,56 @@
     const end = document.getElementById('pEnd').value;
     if (end < start) { alert("La date de fin doit être supérieure ou égale à la date de début."); return; }
 
-    const id = editId ? Number(editId) : Date.now();
+    const isEdit = Boolean(editId);
+    const existing = isEdit ? projects.find(x => String(x.id) === String(editId)) : null;
+    if (existing && !canEditProject(existing)) {
+      alert("Vous n'avez pas les droits de modification sur ce projet partagé.");
+      return;
+    }
+
+    const id = isEdit ? Number(editId) : Date.now();
+    const name = document.getElementById('pName').value.trim();
+
     const payload = {
+      ...(existing || {}),
       id,
-      name: document.getElementById('pName').value.trim(),
+      name,
       importance: document.getElementById('pImportance').value,
-      start, end,
+      start,
+      end,
       details: document.getElementById('pDetails').value.trim(),
-      steps: [...draftSteps]
+      steps: [...draftSteps],
+      sharedWith: existing?.sharedWith || [],
+      sharedEditors: existing?.sharedEditors || [],
+      history: addHistoryEntry(existing || {}, isEdit ? `Projet modifié (${name})` : `Projet créé (${name})`)
     };
 
-    await setDoc(doc(db, "users", currentUser.uid, "projects", String(id)), payload);
+    await persistProject(payload, existing?._ownerUid || currentUser.uid);
     resetForm();
   };
 
-  window.editProject = function(id) {
-    const p = projects.find(x => x.id === id);
+  window.cloneProject = async function(id) {
+    if (!currentUser) return;
+    const p = projects.find(x => String(x.id) === String(id));
     if (!p) return;
+    const newId = Date.now();
+    const clonedName = `${p.name} (Copie)`;
+    const cloned = {
+      ...stripInternalFields(JSON.parse(JSON.stringify(p))),
+      id: newId,
+      name: clonedName,
+      sharedWith: [],
+      sharedEditors: [],
+      steps: (p.steps || []).map(s => ({ ...s, done: false })),
+      history: addHistoryEntry({}, `Dupliqué depuis "${p.name}"`)
+    };
+    await persistProject(cloned, currentUser.uid);
+  };
+
+  window.editProject = function(id) {
+    const p = projects.find(x => String(x.id) === String(id));
+    if (!p) return;
+    if (!canEditProject(p)) { alert("Ce projet est partagé en lecture seule."); return; }
     closeModal();
     document.getElementById('editId').value = p.id;
     document.getElementById('pName').value = p.name;
@@ -584,9 +1021,133 @@
   };
 
   window.deleteProject = async function(id) {
-    if (!currentUser || !confirm("Supprimer définitivement ce projet ?")) return;
-    await deleteDoc(doc(db, "users", currentUser.uid, "projects", String(id)));
+    if (!currentUser) return;
+    const p = projects.find(x => String(x.id) === String(id));
+    if (!p) return;
+    if (p._ownerUid && p._ownerUid !== currentUser.uid) {
+      alert("Seul le propriétaire du projet peut le supprimer.");
+      return;
+    }
+    if (!confirm("Supprimer ce projet ? Vous pourrez l'annuler pendant 15 secondes.")) return;
+
+    const ownerUid = p._ownerUid || currentUser.uid;
+    const docId = String(p._docId || p.id);
+    lastDeleted = { data: stripInternalFields(p), ownerUid };
+    showUndoBanner(`Projet "${p.name}" supprimé.`);
+
+    isSyncing = true;
+    updateSyncBadge();
+    await deleteDoc(doc(db, "users", ownerUid, "projects", docId));
     closeModal();
+  };
+
+  function showUndoBanner(msg) {
+    const banner = document.getElementById("undoBanner");
+    document.getElementById("undoText").textContent = msg;
+    banner.style.display = "flex";
+    if (undoTimer) clearTimeout(undoTimer);
+    undoTimer = setTimeout(() => {
+      banner.style.display = "none";
+      lastDeleted = null;
+    }, 15000);
+  }
+
+  window.restoreDeletedProject = async function() {
+    if (!lastDeleted || !currentUser) return;
+    const item = lastDeleted;
+    lastDeleted = null;
+    document.getElementById("undoBanner").style.display = "none";
+    if (undoTimer) clearTimeout(undoTimer);
+    const restored = {
+      ...item.data,
+      history: addHistoryEntry(item.data, "Projet restauré après suppression")
+    };
+    await persistProject(restored, item.ownerUid);
+  };
+
+  window.openShareModal = function(id) {
+    const p = projects.find(x => String(x.id) === String(id));
+    if (!p) return;
+    if (p._ownerUid && p._ownerUid !== currentUser.uid) {
+      alert("Seul le propriétaire peut gérer les partages de ce projet.");
+      return;
+    }
+    const viewers = Array.isArray(p.sharedWith) ? p.sharedWith : [];
+    const editors = Array.isArray(p.sharedEditors) ? p.sharedEditors : [];
+
+    document.getElementById("modalContent").innerHTML = `
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
+        <h2>🤝 Partager "${escapeHtml(p.name)}"</h2>
+        <button class="btn-outline" onclick="closeModal()">✕</button>
+      </div>
+      <p style="font-size:0.83rem; color:var(--text-muted); margin-bottom:14px;">
+        Ajoute l'adresse e-mail d'un autre utilisateur HarkPilot pour lui donner accès à ce projet.
+      </p>
+      <form onsubmit="addShareMember(event, '${p.id}')">
+        <div class="row-2 form-group">
+          <div>
+            <label>Adresse e-mail *</label>
+            <input type="email" id="shareEmailInput" required placeholder="collegue@exemple.fr" />
+          </div>
+          <div>
+            <label>Permission</label>
+            <select id="shareRoleInput">
+              <option value="viewer">Lecture seule</option>
+              <option value="editor">Co-édition (étapes & modif)</option>
+            </select>
+          </div>
+        </div>
+        <button type="submit" class="btn-primary">Ajouter l'accès</button>
+      </form>
+      <div style="margin-top:16px; border-top:1px solid var(--border); padding-top:12px;">
+        <strong style="font-size:0.84rem;">Personnes ayant accès :</strong>
+        ${viewers.length ? `<div style="display:flex; flex-direction:column; gap:6px; margin-top:8px;">` + viewers.map(em => {
+          const isEd = editors.includes(em);
+          return `<div class="step-chip">
+            <span><strong>${escapeHtml(em)}</strong> <span class="step-chip-sub">(${isEd ? 'Co-édition' : 'Lecture'})</span></span>
+            <button type="button" class="del-btn" onclick="removeShareMember('${p.id}', '${escapeHtml(em)}')">×</button>
+          </div>`;
+        }).join("") + `</div>` : `<p style="font-size:0.82rem; color:var(--text-muted); margin-top:6px;">Aucun partage actif.</p>`}
+      </div>`;
+    document.getElementById("detailModal").classList.add("open");
+  };
+
+  window.addShareMember = async function(e, projId) {
+    e.preventDefault();
+    const p = projects.find(x => String(x.id) === String(projId));
+    if (!p) return;
+    const email = document.getElementById("shareEmailInput").value.trim().toLowerCase();
+    const role = document.getElementById("shareRoleInput").value;
+    if (!email) return;
+
+    const viewers = Array.from(new Set([...(p.sharedWith || []), email]));
+    const editorsSet = new Set(p.sharedEditors || []);
+    if (role === "editor") editorsSet.add(email);
+    else editorsSet.delete(email);
+
+    const updated = {
+      ...p,
+      sharedWith: viewers,
+      sharedEditors: Array.from(editorsSet),
+      history: addHistoryEntry(p, `Partagé avec ${email} (${role === 'editor' ? 'édition' : 'lecture'})`)
+    };
+    await persistProject(updated, p._ownerUid || currentUser.uid);
+    openShareModal(projId);
+  };
+
+  window.removeShareMember = async function(projId, email) {
+    const p = projects.find(x => String(x.id) === String(projId));
+    if (!p) return;
+    const viewers = (p.sharedWith || []).filter(em => em !== email);
+    const editors = (p.sharedEditors || []).filter(em => em !== email);
+    const updated = {
+      ...p,
+      sharedWith: viewers,
+      sharedEditors: editors,
+      history: addHistoryEntry(p, `Accès retiré à ${email}`)
+    };
+    await persistProject(updated, p._ownerUid || currentUser.uid);
+    openShareModal(projId);
   };
 
   window.resetForm = function() {
@@ -607,34 +1168,100 @@
 
   window.toggleStep = async function(projId, stepIdx) {
     if (!currentUser) return;
-    const p = projects.find(x => x.id === projId);
-    if (!p) return;
-    p.steps[stepIdx].done = !p.steps[stepIdx].done;
-    await setDoc(doc(db, "users", currentUser.uid, "projects", String(projId)), p);
+    const p = projects.find(x => String(x.id) === String(projId));
+    if (!p || !p.steps || !p.steps[stepIdx]) return;
+    if (!canEditProject(p)) { alert("Ce projet est partagé en lecture seule."); return; }
+    const step = p.steps[stepIdx];
+    step.done = !step.done;
+    p.history = addHistoryEntry(p, `${step.done ? "Étape validée" : "Étape rouverte"} : "${step.text}"`);
+    await persistProject(p, p._ownerUid || currentUser.uid);
     if (document.getElementById('detailModal').classList.contains('open')) openProjectModal(projId);
   };
 
-  window.changeMonth = function(delta) { currentDate.setMonth(currentDate.getMonth() + delta); renderMonthViews(); };
-  window.goToday = function() { currentDate = new Date(); renderMonthViews(); };
+  window.changeGanttScale = function(scale) {
+    ganttScale = scale;
+    renderMonthViews();
+  };
+
+  window.changeMonth = function(delta) {
+    if (ganttScale === "weeks") {
+      currentDate.setDate(currentDate.getDate() + delta * 14);
+    } else if (ganttScale === "quarter") {
+      currentDate.setMonth(currentDate.getMonth() + delta * 3);
+    } else {
+      currentDate.setMonth(currentDate.getMonth() + delta);
+    }
+    renderMonthViews();
+  };
+
+  window.goToday = function() {
+    currentDate = new Date();
+    renderMonthViews();
+  };
 
   window.switchView = function(view) {
     document.getElementById('tabCal').classList.toggle('active', view === 'calendar');
     document.getElementById('tabGantt').classList.toggle('active', view === 'gantt');
+    document.getElementById('tabKanban').classList.toggle('active', view === 'kanban');
     document.getElementById('tabList').classList.toggle('active', view === 'list');
     document.getElementById('calendarView').style.display = view === 'calendar' ? 'block' : 'none';
     document.getElementById('ganttView').style.display = view === 'gantt' ? 'block' : 'none';
+    document.getElementById('kanbanView').style.display = view === 'kanban' ? 'block' : 'none';
     document.getElementById('listView').style.display = view === 'list' ? 'block' : 'none';
     document.getElementById('calNav').style.visibility = (view === 'calendar' || view === 'gantt') ? 'visible' : 'hidden';
   };
 
+  function getGanttRange() {
+    const year = currentDate.getFullYear();
+    const month = currentDate.getMonth();
+
+    if (ganttScale === "weeks") {
+      const start = new Date(year, month, currentDate.getDate());
+      const offset = (start.getDay() + 6) % 7;
+      start.setDate(start.getDate() - offset);
+      const days = [];
+      for (let i = 0; i < 56; i++) {
+        const dt = new Date(start);
+        dt.setDate(start.getDate() + i);
+        days.push(dt);
+      }
+      const label = `${days[0].toLocaleDateString("fr-FR", { day: "2-digit", month: "short" })} — ${days[days.length - 1].toLocaleDateString("fr-FR", { day: "2-digit", month: "short", year: "numeric" })}`;
+      return { days, label };
+    }
+
+    if (ganttScale === "quarter") {
+      const qStartMonth = Math.floor(month / 3) * 3;
+      const start = new Date(year, qStartMonth, 1);
+      const end = new Date(year, qStartMonth + 3, 0);
+      const days = [];
+      for (let d = new Date(start); d <= end; d.setDate(d.getDate() + 1)) {
+        days.push(new Date(d));
+      }
+      const qNum = Math.floor(month / 3) + 1;
+      return { days, label: `T${qNum} ${year}` };
+    }
+
+    const daysInMonth = new Date(year, month + 1, 0).getDate();
+    const days = [];
+    for (let d = 1; d <= daysInMonth; d++) {
+      days.push(new Date(year, month, d));
+    }
+    const label = new Intl.DateTimeFormat('fr-FR', { month: 'long', year: 'numeric' }).format(currentDate);
+    return { days, label };
+  }
+
   function renderMonthViews() {
+    const range = getGanttRange();
     document.getElementById('monthLabel').textContent =
-      new Intl.DateTimeFormat('fr-FR', { month: 'long', year: 'numeric' }).format(currentDate);
+      ganttScale === "month"
+        ? new Intl.DateTimeFormat('fr-FR', { month: 'long', year: 'numeric' }).format(currentDate)
+        : range.label;
     renderCalendar();
-    renderGantt();
+    renderGantt(range);
   }
 
   function renderCalendar() {
+    const visibleProjects = getFilteredProjects();
     const grid = document.getElementById('calendarGrid');
     const year = currentDate.getFullYear(), month = currentDate.getMonth();
     const days = ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim'];
@@ -642,101 +1269,159 @@
     const firstDay = new Date(year, month, 1);
     const startOffset = (firstDay.getDay() + 6) % 7;
     const startDate = new Date(year, month, 1 - startOffset);
-    const todayStr = new Date().toISOString().split('T')[0];
+    const todayStr = toIso(new Date());
 
     for (let i = 0; i < 42; i++) {
       const cellDate = new Date(startDate);
       cellDate.setDate(startDate.getDate() + i);
       const iso = toIso(cellDate);
-      const dayProjects = projects.filter(p => iso >= p.start && iso <= p.end);
+      const dayProjects = visibleProjects.filter(p => iso >= p.start && iso <= p.end);
       html += `
         <div class="cal-cell ${cellDate.getMonth() !== month ? 'other-month' : ''} ${iso === todayStr ? 'today' : ''}">
           <div class="cal-date-num"><span>${cellDate.getDate()}</span></div>
           ${dayProjects.map(p => {
             const prog = getProgress(p);
-            return `<div class="cal-event imp-${p.importance}" onclick="openProjectModal(${p.id})">${prog === 100 ? '✅ ' : ''}${escapeHtml(p.name)} (${prog}%)</div>`;
+            const late = isProjectLate(p);
+            return `<div class="cal-event imp-${p.importance} ${late ? 'late' : ''}" onclick="openProjectModal(${p.id})">${late ? '⏰ ' : (prog === 100 ? '✅ ' : '')}${escapeHtml(p.name)} (${prog}%)</div>`;
           }).join('')}
         </div>`;
     }
     grid.innerHTML = html;
   }
 
-  function renderGantt() {
+  function renderGantt(range = getGanttRange()) {
+    const visibleProjects = getFilteredProjects();
     const container = document.getElementById('ganttContainer');
-    const year = currentDate.getFullYear(), month = currentDate.getMonth();
-    const daysInMonth = new Date(year, month + 1, 0).getDate();
-    const monthStartIso = `${year}-${String(month + 1).padStart(2, '0')}-01`;
-    const monthEndIso = `${year}-${String(month + 1).padStart(2, '0')}-${String(daysInMonth).padStart(2, '0')}`;
+    const days = range.days;
+    const totalDays = days.length;
+    const rangeStartIso = toIso(days[0]);
+    const rangeEndIso = toIso(days[totalDays - 1]);
     const todayStr = toIso(new Date());
-    const colTemplate = `220px repeat(${daysInMonth}, minmax(24px, 1fr))`;
+    const minCellPx = ganttScale === "month" ? 24 : (ganttScale === "weeks" ? 18 : 12);
+    const colTemplate = `225px repeat(${totalDays}, minmax(${minCellPx}px, 1fr))`;
     const dayLetters = ['D', 'L', 'M', 'M', 'J', 'V', 'S'];
 
     let headerCells = `<div class="gantt-proj-col">Projet & Avancement</div>`;
-    for (let d = 1; d <= daysInMonth; d++) {
-      const dt = new Date(year, month, d);
+    for (const dt of days) {
       const iso = toIso(dt);
-      headerCells += `<div class="gantt-day-cell ${dt.getDay() === 0 || dt.getDay() === 6 ? 'weekend' : ''} ${iso === todayStr ? 'today-col' : ''}"><span>${dayLetters[dt.getDay()]}</span><strong>${d}</strong></div>`;
+      headerCells += `<div class="gantt-day-cell ${dt.getDay() === 0 || dt.getDay() === 6 ? 'weekend' : ''} ${iso === todayStr ? 'today-col' : ''}"><span>${dayLetters[dt.getDay()]}</span><strong>${dt.getDate()}</strong></div>`;
     }
 
-    const sorted = [...projects].sort((a, b) => a.start.localeCompare(b.start));
+    const sorted = [...visibleProjects].sort((a, b) => a.start.localeCompare(b.start));
     if (!sorted.length) {
-      container.innerHTML = `<div style="padding:32px; text-align:center; color:var(--text-muted);">Aucun projet enregistré dans cet espace.</div>`;
+      container.innerHTML = `<div style="padding:32px; text-align:center; color:var(--text-muted);">Aucun projet correspondant aux filtres actifs.</div>`;
       return;
     }
 
     const rowsHtml = sorted.map(p => {
       const prog = getProgress(p);
+      const late = isProjectLate(p);
       const theme = getImpTheme(p.importance);
       let bgCells = '';
-      for (let d = 1; d <= daysInMonth; d++) {
-        const dt = new Date(year, month, d);
+      for (const dt of days) {
         const iso = toIso(dt);
         bgCells += `<div class="gantt-bg-cell ${dt.getDay() === 0 || dt.getDay() === 6 ? 'weekend' : ''} ${iso === todayStr ? 'today-col' : ''}"></div>`;
       }
 
       let barHtml = '';
-      if (p.end >= monthStartIso && p.start <= monthEndIso) {
-        const startDay = Number((p.start < monthStartIso ? monthStartIso : p.start).split('-')[2]);
-        const endDay = Number((p.end > monthEndIso ? monthEndIso : p.end).split('-')[2]);
-        const leftPct = ((startDay - 1) / daysInMonth) * 100;
-        const widthPct = ((endDay - startDay + 1) / daysInMonth) * 100;
-        barHtml = `
-          <div class="gantt-bar" onclick="openProjectModal(${p.id})" style="left:calc(${leftPct}% + 2px); width:calc(${widthPct}% - 4px); background:${theme.light}; border:1px solid ${theme.main};">
-            <div class="gantt-bar-fill" style="width:${prog}%; background:${theme.main}; opacity:0.85;"></div>
-            <div class="gantt-bar-text" style="color:${prog > 55 ? '#fff' : theme.text};"><span>${escapeHtml(p.name)}</span><span>${prog}%</span></div>
-          </div>`;
+      if (p.end >= rangeStartIso && p.start <= rangeEndIso) {
+        const clampedStart = p.start < rangeStartIso ? rangeStartIso : p.start;
+        const clampedEnd = p.end > rangeEndIso ? rangeEndIso : p.end;
+        const startIdx = days.findIndex(d => toIso(d) === clampedStart);
+        const endIdx = days.findIndex(d => toIso(d) === clampedEnd);
+        if (startIdx !== -1 && endIdx !== -1) {
+          const leftPct = (startIdx / totalDays) * 100;
+          const widthPct = ((endIdx - startIdx + 1) / totalDays) * 100;
+          barHtml = `
+            <div class="gantt-bar" onclick="openProjectModal(${p.id})" style="left:calc(${leftPct}% + 2px); width:calc(${widthPct}% - 4px); background:${theme.light}; border:1px solid ${late ? '#dc2626' : theme.main};">
+              <div class="gantt-bar-fill" style="width:${prog}%; background:${theme.main}; opacity:0.85;"></div>
+              <div class="gantt-bar-text" style="color:${prog > 55 ? '#fff' : theme.text};"><span>${late ? '⏰ ' : ''}${escapeHtml(p.name)}</span><span>${prog}%</span></div>
+            </div>`;
+        }
       }
 
       return `
         <div class="gantt-row" style="grid-template-columns:${colTemplate};">
           <div class="gantt-row-label" onclick="openProjectModal(${p.id})">
             <div class="gantt-row-title">${escapeHtml(p.name)}</div>
-            <div class="gantt-row-meta"><span style="color:${theme.main}; font-weight:700;">● ${p.importance}</span><span><strong>${prog}%</strong></span></div>
+            <div class="gantt-row-meta"><span style="color:${late ? '#dc2626' : theme.main}; font-weight:700;">${late ? '⏰ Retard' : '● ' + p.importance}</span><span><strong>${prog}%</strong></span></div>
           </div>
-          <div class="gantt-timeline-track" style="grid-column:2 / span ${daysInMonth}; grid-template-columns:repeat(${daysInMonth}, minmax(24px, 1fr));">${bgCells}${barHtml}</div>
+          <div class="gantt-timeline-track" style="grid-column:2 / span ${totalDays}; grid-template-columns:repeat(${totalDays}, minmax(${minCellPx}px, 1fr));">${bgCells}${barHtml}</div>
         </div>`;
     }).join('');
 
     container.innerHTML = `<div class="gantt-table"><div class="gantt-head" style="grid-template-columns:${colTemplate};">${headerCells}</div>${rowsHtml}</div>`;
   }
 
+  function renderKanban() {
+    const board = document.getElementById("kanbanBoard");
+    const visibleProjects = [...getFilteredProjects()].sort((a, b) => a.start.localeCompare(b.start));
+
+    const cols = [
+      { title: "📝 À faire (0%)", list: visibleProjects.filter(p => getProgress(p) === 0) },
+      { title: "⚡ En cours (1–99%)", list: visibleProjects.filter(p => getProgress(p) > 0 && getProgress(p) < 100) },
+      { title: "✅ Terminé (100%)", list: visibleProjects.filter(p => getProgress(p) === 100) }
+    ];
+
+    board.innerHTML = cols.map(col => `
+      <div class="kanban-col">
+        <div class="kanban-col-head"><span>${col.title}</span><span>${col.list.length}</span></div>
+        ${col.list.length ? col.list.map(p => {
+          const prog = getProgress(p);
+          const late = isProjectLate(p);
+          const color = getImpTheme(p.importance).main;
+          return `
+            <div class="kanban-card ${late ? 'late' : ''}" onclick="openProjectModal(${p.id})">
+              <div class="badges-row" style="margin-bottom:6px;">
+                <span class="badge imp-${p.importance}">${p.importance}</span>
+                ${late ? `<span class="badge badge-late">⏰ Retard</span>` : ''}
+              </div>
+              <div style="font-weight:700; font-size:0.92rem;">${escapeHtml(p.name)}</div>
+              <div style="font-size:0.75rem; color:var(--text-muted); margin-top:4px;">📅 ${formatFr(p.start)} → ${formatFr(p.end)}</div>
+              <div class="progress-wrap" style="margin:8px 0 0;">
+                <div class="progress-head"><span>${prog}%</span><span>${(p.steps || []).filter(s => s.done).length}/${(p.steps || []).length} étapes</span></div>
+                <div class="progress-track"><div class="progress-fill" style="width:${prog}%; background:${color};"></div></div>
+              </div>
+            </div>`;
+        }).join("") : `<div style="font-size:0.8rem; color:var(--text-muted); text-align:center; padding:16px;">Aucun projet</div>`}
+      </div>
+    `).join("");
+  }
+
   function renderProjectList() {
+    const visibleProjects = getFilteredProjects();
     const container = document.getElementById('projectList');
-    const sorted = [...projects].sort((a, b) => a.start.localeCompare(b.start));
+    const sorted = [...visibleProjects].sort((a, b) => a.start.localeCompare(b.start));
+
+    if (!sorted.length) {
+      container.innerHTML = `<div style="padding:24px; text-align:center; color:var(--text-muted);">Aucun projet à afficher.</div>`;
+      return;
+    }
+
     container.innerHTML = sorted.map(p => {
       const prog = getProgress(p);
+      const late = isProjectLate(p);
       const color = getImpTheme(p.importance).main;
+      const hist = Array.isArray(p.history) ? p.history.slice(0, 4) : [];
+      const isOwner = !p._ownerUid || p._ownerUid === currentUser?.uid;
+
       return `
-        <div class="proj-card">
+        <div class="proj-card ${late ? 'late' : ''}">
           <div class="proj-top">
             <div>
-              <span class="badge imp-${p.importance}">Priorité ${p.importance}</span>
+              <div class="badges-row">
+                <span class="badge imp-${p.importance}">Priorité ${p.importance}</span>
+                ${late ? `<span class="badge badge-late">⏰ En retard</span>` : ''}
+                ${p._isShared ? `<span class="badge badge-shared">🤝 Partagé</span>` : ''}
+              </div>
               <div class="proj-title">${escapeHtml(p.name)}</div>
               <div class="proj-dates">📅 Du ${formatFr(p.start)} au ${formatFr(p.end)}</div>
             </div>
-            <div style="display:flex; gap:6px;">
-              <button class="btn-outline" style="padding:6px 10px;" onclick="editProject(${p.id})">✏️</button>
-              <button class="btn-danger" style="padding:6px 10px;" onclick="deleteProject(${p.id})">🗑️</button>
+            <div style="display:flex; gap:6px; flex-wrap:wrap;">
+              ${isOwner ? `<button class="btn-outline" title="Partager" style="padding:6px 10px;" onclick="openShareModal(${p.id})">🤝</button>` : ''}
+              <button class="btn-outline" title="Dupliquer le projet" style="padding:6px 10px;" onclick="cloneProject(${p.id})">📋</button>
+              ${canEditProject(p) ? `<button class="btn-outline" title="Modifier" style="padding:6px 10px;" onclick="editProject(${p.id})">✏️</button>` : ''}
+              ${isOwner ? `<button class="btn-danger" title="Supprimer" style="padding:6px 10px;" onclick="deleteProject(${p.id})">🗑️</button>` : ''}
             </div>
           </div>
           ${p.details ? `<div class="proj-desc">${escapeHtml(p.details)}</div>` : ''}
@@ -745,25 +1430,46 @@
             <div class="progress-track"><div class="progress-fill" style="width:${prog}%; background:${color};"></div></div>
           </div>
           <div class="checklist">
-            ${(p.steps || []).map((s, idx) => `
-              <div class="check-item ${s.done ? 'done' : ''}" onclick="toggleStep(${p.id}, ${idx})">
-                <input type="checkbox" ${s.done ? 'checked' : ''} readonly />
-                <span>${escapeHtml(s.text)}</span>
-              </div>`).join('')}
+            ${(p.steps || []).map((s, idx) => {
+              const stepWarn = isStepPastProjectEnd(s, p.end);
+              const metaParts = [s.owner ? `👤 ${escapeHtml(s.owner)}` : '', s.due ? `📅 ${formatFr(s.due)}` : ''].filter(Boolean);
+              return `
+                <div class="check-item ${s.done ? 'done' : ''} ${stepWarn ? 'warn-date' : ''}" onclick="toggleStep(${p.id}, ${idx})">
+                  <input type="checkbox" ${s.done ? 'checked' : ''} readonly />
+                  <span>${escapeHtml(s.text)}</span>
+                  ${metaParts.length ? `<span class="step-tag">(${metaParts.join(' · ')})</span>` : ''}
+                  ${stepWarn ? `<span class="step-warn-badge">⚠️ &gt; fin</span>` : ''}
+                </div>`;
+            }).join('')}
           </div>
+          ${hist.length ? `
+            <div class="history-box">
+              <strong>🕒 Journal récent</strong>
+              <ul class="history-list">
+                ${hist.map(h => `<li>• <strong>${escapeHtml(h.date)}</strong> — ${escapeHtml(h.text)}</li>`).join('')}
+              </ul>
+            </div>` : ''}
         </div>`;
     }).join('');
   }
 
   window.openProjectModal = function(id) {
-    const p = projects.find(x => x.id === id);
+    const p = projects.find(x => String(x.id) === String(id));
     if (!p) return;
     const prog = getProgress(p);
+    const late = isProjectLate(p);
     const color = getImpTheme(p.importance).main;
+    const hist = Array.isArray(p.history) ? p.history : [];
+    const isOwner = !p._ownerUid || p._ownerUid === currentUser?.uid;
+
     document.getElementById('modalContent').innerHTML = `
-      <div style="display:flex; justify-content:space-between; align-items:start;">
+      <div style="display:flex; justify-content:space-between; align-items:start; gap:10px;">
         <div>
-          <span class="badge imp-${p.importance}">Priorité ${p.importance}</span>
+          <div class="badges-row">
+            <span class="badge imp-${p.importance}">Priorité ${p.importance}</span>
+            ${late ? `<span class="badge badge-late">⏰ En retard</span>` : ''}
+            ${p._isShared ? `<span class="badge badge-shared">🤝 Partagé</span>` : ''}
+          </div>
           <h2 style="margin-top:6px;">${escapeHtml(p.name)}</h2>
           <p style="font-size:0.85rem; color:var(--text-muted);">📅 Du ${formatFr(p.start)} au ${formatFr(p.end)}</p>
         </div>
@@ -775,26 +1481,133 @@
         <div class="progress-track"><div class="progress-fill" style="width:${prog}%; background:${color};"></div></div>
       </div>
       <div class="checklist" style="margin:14px 0 18px;">
-        ${(p.steps || []).map((s, idx) => `
-          <div class="check-item ${s.done ? 'done' : ''}" onclick="toggleStep(${p.id}, ${idx})">
-            <input type="checkbox" ${s.done ? 'checked' : ''} readonly />
-            <span>${escapeHtml(s.text)}</span>
-          </div>`).join('')}
+        ${(p.steps || []).map((s, idx) => {
+          const stepWarn = isStepPastProjectEnd(s, p.end);
+          const metaParts = [s.owner ? `👤 ${escapeHtml(s.owner)}` : '', s.due ? `📅 ${formatFr(s.due)}` : ''].filter(Boolean);
+          return `
+            <div class="check-item ${s.done ? 'done' : ''} ${stepWarn ? 'warn-date' : ''}" onclick="toggleStep(${p.id}, ${idx})">
+              <input type="checkbox" ${s.done ? 'checked' : ''} readonly />
+              <span>${escapeHtml(s.text)}</span>
+              ${metaParts.length ? `<span class="step-tag">(${metaParts.join(' · ')})</span>` : ''}
+              ${stepWarn ? `<span class="step-warn-badge">⚠️ &gt; fin</span>` : ''}
+            </div>`;
+        }).join('')}
       </div>
-      <div style="display:flex; justify-content:flex-end; gap:10px; border-top:1px solid var(--border); padding-top:14px;">
-        <button class="btn-danger" onclick="deleteProject(${p.id})">Supprimer</button>
-        <button class="btn-primary" onclick="editProject(${p.id})">Modifier</button>
+      ${hist.length ? `
+        <div class="history-box" style="margin-bottom:16px;">
+          <strong>🕒 Historique du projet</strong>
+          <ul class="history-list" style="max-height:130px;">
+            ${hist.map(h => `<li>• <strong>${escapeHtml(h.date)}</strong> — ${escapeHtml(h.text)}</li>`).join('')}
+          </ul>
+        </div>` : ''}
+      <div style="display:flex; justify-content:flex-end; gap:8px; border-top:1px solid var(--border); padding-top:14px; flex-wrap:wrap;">
+        ${isOwner ? `<button class="btn-outline" onclick="openShareModal(${p.id})">Partager</button>` : ''}
+        <button class="btn-outline" onclick="cloneProject(${p.id}); closeModal();">Cloner</button>
+        ${isOwner ? `<button class="btn-danger" onclick="deleteProject(${p.id})">Supprimer</button>` : ''}
+        ${canEditProject(p) ? `<button class="btn-primary" onclick="editProject(${p.id})">Modifier</button>` : ''}
       </div>`;
     document.getElementById('detailModal').classList.add('open');
+  };
+
+  window.openProfileModal = function() {
+    if (!currentUser) return;
+    document.getElementById('modalContent').innerHTML = `
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
+        <h2>👤 Profil & Compte</h2>
+        <button class="btn-outline" onclick="closeModal()">✕</button>
+      </div>
+      <p style="font-size:0.84rem; color:var(--text-muted); margin-bottom:14px;">
+        E-mail : <strong>${escapeHtml(currentUser.email || '')}</strong>
+      </p>
+      <form id="profileForm" onsubmit="saveProfileLogin(event)" style="margin-bottom:18px;">
+        <div class="form-group">
+          <label>Identifiant / Login affiché</label>
+          <input type="text" id="profileLoginInput" value="${escapeHtml(currentUser.displayName || '')}" required />
+        </div>
+        <button type="submit" class="btn-primary">Mettre à jour le login</button>
+      </form>
+      <div style="border-top:1px solid var(--border); padding-top:14px; display:flex; justify-content:space-between; gap:10px; flex-wrap:wrap;">
+        <button type="button" class="btn-outline" onclick="sendResetMail()">✉️ Réinitialiser le mot de passe</button>
+        <button type="button" class="btn-danger" onclick="deleteCurrentAccount()">Supprimer mon compte</button>
+      </div>`;
+    document.getElementById('detailModal').classList.add('open');
+  };
+
+  window.saveProfileLogin = async function(e) {
+    e.preventDefault();
+    if (!currentUser) return;
+    const newLogin = document.getElementById("profileLoginInput").value.trim();
+    if (!newLogin) return;
+    await updateProfile(currentUser, { displayName: newLogin });
+    await setDoc(doc(db, "users", currentUser.uid), { login: newLogin }, { merge: true });
+    updateSyncBadge();
+    closeModal();
+  };
+
+  window.sendResetMail = async function() {
+    if (!currentUser?.email) return;
+    await sendPasswordResetEmail(auth, currentUser.email);
+    alert(`Un e-mail de réinitialisation a été envoyé à ${currentUser.email}.`);
+  };
+
+  window.deleteCurrentAccount = async function() {
+    if (!currentUser) return;
+    if (!confirm("Supprimer définitivement votre compte ainsi que tous vos projets cloud ?")) return;
+    try {
+      const snap = await getDocs(collection(db, "users", currentUser.uid, "projects"));
+      for (const d of snap.docs) {
+        await deleteDoc(d.ref);
+      }
+      const tplSnap = await getDocs(collection(db, "users", currentUser.uid, "templates"));
+      for (const d of tplSnap.docs) {
+        await deleteDoc(d.ref);
+      }
+      await deleteDoc(doc(db, "users", currentUser.uid));
+      await deleteUser(currentUser);
+      closeModal();
+    } catch {
+      alert("Pour supprimer le compte, reconnectez-vous récemment puis réessayez.");
+    }
   };
 
   window.closeModal = () => document.getElementById('detailModal').classList.remove('open');
 
   window.exportData = function() {
-    const blob = new Blob([JSON.stringify(projects, null, 2)], { type: 'application/json' });
+    const blob = new Blob([JSON.stringify(ownProjects.map(stripInternalFields), null, 2)], { type: 'application/json' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
-    a.download = `projets_cloud_${toIso(new Date())}.json`;
+    a.download = `harkpilot_projets_${toIso(new Date())}.json`;
+    a.click();
+  };
+
+  window.exportCsv = function() {
+    const sep = ";";
+    const esc = v => `"${String(v ?? "").replace(/"/g, '""')}"`;
+    const rows = [
+      ["Projet", "Importance", "Statut", "Avancement (%)", "Début", "Fin", "Étapes validées / total", "Détails"].map(esc).join(sep)
+    ];
+
+    for (const p of projects) {
+      const prog = getProgress(p);
+      const status = isProjectLate(p) ? "En retard" : (prog === 100 ? "Terminé" : "En cours");
+      const doneCount = (p.steps || []).filter(s => s.done).length;
+      const totalSteps = (p.steps || []).length;
+      rows.push([
+        p.name,
+        p.importance,
+        status,
+        prog,
+        p.start,
+        p.end,
+        `${doneCount}/${totalSteps}`,
+        p.details || ""
+      ].map(esc).join(sep));
+    }
+
+    const blob = new Blob(["\uFEFF" + rows.join("\n")], { type: "text/csv;charset=utf-8;" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `harkpilot_projets_${toIso(new Date())}.csv`;
     a.click();
   };
 
@@ -810,6 +1623,18 @@
           alert("Le fichier JSON doit contenir un tableau de projets.");
           return;
         }
+
+        const replaceAll = confirm(
+          "OK = REMPLACER tous tes projets actuels par ce fichier JSON\nAnnuler = FUSIONNER / AJOUTER dans ton espace actuel"
+        );
+
+        if (replaceAll) {
+          const existingSnap = await getDocs(collection(db, "users", currentUser.uid, "projects"));
+          for (const d of existingSnap.docs) {
+            await deleteDoc(d.ref);
+          }
+        }
+
         let count = 0;
         for (const raw of list) {
           if (!raw || !raw.name) continue;
@@ -822,13 +1647,23 @@
             end: raw.end || raw.start || toIso(new Date()),
             details: String(raw.details || "").trim(),
             steps: Array.isArray(raw.steps)
-              ? raw.steps.map(s => ({ text: String(s.text || "").trim(), done: Boolean(s.done) })).filter(s => s.text)
-              : []
+              ? raw.steps.map(s => ({
+                  text: String(s.text || "").trim(),
+                  due: String(s.due || "").trim(),
+                  owner: String(s.owner || "").trim(),
+                  done: Boolean(s.done)
+                })).filter(s => s.text)
+              : [],
+            sharedWith: Array.isArray(raw.sharedWith) ? raw.sharedWith : [],
+            sharedEditors: Array.isArray(raw.sharedEditors) ? raw.sharedEditors : [],
+            history: Array.isArray(raw.history) && raw.history.length
+              ? raw.history
+              : addHistoryEntry({}, `${replaceAll ? "Importé (remplacement)" : "Importé (fusion)"} : ${String(raw.name).trim()}`)
           };
-          await setDoc(doc(db, "users", currentUser.uid, "projects", String(id)), clean);
+          await persistProject(clean, currentUser.uid);
           count++;
         }
-        alert(`${count} projet(s) importé(s) dans ton espace cloud !`);
+        alert(`${count} projet(s) importé(s) dans HarkPilot !`);
       } catch {
         alert("Fichier JSON invalide.");
       } finally {
@@ -841,6 +1676,7 @@
   function renderKPIs() {
     document.getElementById('kpiTotal').textContent = projects.length;
     document.getElementById('kpiActive').textContent = projects.filter(p => getProgress(p) < 100).length;
+    document.getElementById('kpiLate').textContent = projects.filter(p => isProjectLate(p)).length;
     document.getElementById('kpiUrgent').textContent = projects.filter(p => p.importance === 'Critique' || p.importance === 'Haute').length;
     const avg = projects.length ? Math.round(projects.reduce((acc, p) => acc + getProgress(p), 0) / projects.length) : 0;
     document.getElementById('kpiAvg').textContent = avg + '%';
@@ -849,7 +1685,7 @@
   function toIso(dt) { return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`; }
   function formatFr(iso) { const [y, m, d] = iso.split('-'); return `${d}/${m}/${y}`; }
   function escapeHtml(str) { return String(str || '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m])); }
-  function renderAll() { renderKPIs(); renderMonthViews(); renderProjectList(); }
+  function renderAll() { renderKPIs(); renderMonthViews(); renderKanban(); renderProjectList(); }
 
   setDefaultDates();
 </script>
