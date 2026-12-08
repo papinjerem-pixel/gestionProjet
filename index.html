@@ -117,12 +117,15 @@
 
     /* Barre de filtres & templates */
     .filter-bar {
-      display: grid; grid-template-columns: minmax(200px, 2fr) auto 1fr 1fr 1fr auto auto; gap: 10px;
-      padding: 14px 20px; border-bottom: 1px solid var(--border); background: #fff;
+      display: grid; grid-template-columns: minmax(250px, 2.2fr) repeat(4, minmax(135px, 1fr)) auto; gap: 8px;
+      padding: 12px 18px; border-bottom: 1px solid var(--border); background: #fff;
       align-items: center;
     }
-    .search-group { display: flex; gap: 6px; align-items: center; }
-    @media (max-width: 1240px) { .filter-bar { grid-template-columns: 1fr 1fr; } }
+    .search-group { display: flex; gap: 6px; align-items: center; min-width: 0; }
+    .search-group input { flex: 1; min-width: 110px; }
+    .search-group button { white-space: nowrap; flex-shrink: 0; padding: 8px 11px; }
+    .filter-bar > select, .filter-bar > button { white-space: nowrap; }
+    @media (max-width: 1360px) { .filter-bar { grid-template-columns: repeat(3, minmax(150px, 1fr)); } .search-group { grid-column: 1 / -1; } }
     @media (max-width: 720px) { .filter-bar { grid-template-columns: 1fr; } }
 
     /* Main Layout */
@@ -547,8 +550,8 @@
       <div class="filter-bar">
         <div class="search-group">
           <input type="text" id="filterSearch" placeholder="🔍 Rechercher un projet, détail ou responsable..." onkeydown="if(event.key==='Enter'){event.preventDefault();runSearch();}" />
-          <button type="button" class="btn-primary" onclick="runSearch()">🔍 Rechercher</button>
-          <button type="button" class="btn-outline" id="btnClearSearch" title="Effacer la recherche" onclick="clearSearch()" style="padding:8px 10px;">✕</button>
+          <button type="button" class="btn-primary" onclick="runSearch()">Rechercher</button>
+          <button type="button" class="btn-outline" id="btnClearSearch" title="Effacer la recherche" onclick="clearSearch()">✕</button>
         </div>
         <select id="filterOwner" title="Filtrer par responsable d'étape">
           <option value="all">👤 Tous responsables</option>
