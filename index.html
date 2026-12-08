@@ -101,28 +101,33 @@
 
     /* KPI Bar */
     .kpi-grid {
-      display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(165px, 1fr));
       gap: 14px; padding: 18px 28px 0;
     }
     .kpi-card {
       background: var(--surface); border-radius: var(--radius); padding: 14px 18px;
       border: 1px solid var(--border); box-shadow: var(--shadow);
       display: flex; justify-content: space-between; align-items: center;
+      transition: transform 0.12s ease, border-color 0.12s ease;
     }
+    .kpi-card.clickable { cursor: pointer; }
+    .kpi-card.clickable:hover { transform: translateY(-2px); border-color: #f59e0b; }
     .kpi-label { font-size: 0.75rem; color: var(--text-muted); font-weight: 700; text-transform: uppercase; }
     .kpi-val { font-size: 1.55rem; font-weight: 800; margin-top: 3px; }
 
     /* Barre de filtres & templates */
     .filter-bar {
-      display: grid; grid-template-columns: 2fr 1fr 1fr auto auto; gap: 10px;
+      display: grid; grid-template-columns: minmax(200px, 2fr) auto 1fr 1fr 1fr auto auto; gap: 10px;
       padding: 14px 20px; border-bottom: 1px solid var(--border); background: #fff;
       align-items: center;
     }
-    @media (max-width: 960px) { .filter-bar { grid-template-columns: 1fr; } }
+    .search-group { display: flex; gap: 6px; align-items: center; }
+    @media (max-width: 1240px) { .filter-bar { grid-template-columns: 1fr 1fr; } }
+    @media (max-width: 720px) { .filter-bar { grid-template-columns: 1fr; } }
 
     /* Main Layout */
     main {
-      display: grid; grid-template-columns: 370px 1fr; gap: 22px;
+      display: grid; grid-template-columns: 385px 1fr; gap: 22px;
       padding: 18px 28px 28px; flex: 1; align-items: start;
     }
     @media (max-width: 1100px) { main { grid-template-columns: 1fr; } }
@@ -151,8 +156,11 @@
     .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 
     .step-builder { display: flex; flex-direction: column; gap: 8px; margin-bottom: 8px; }
-    .step-meta-row { display: grid; grid-template-columns: 1fr 1fr auto; gap: 8px; }
-    .steps-draft { display: flex; flex-direction: column; gap: 6px; max-height: 185px; overflow-y: auto; }
+    .step-dates-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .step-meta-row { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
+    .mini-lbl { font-size: 0.7rem; color: var(--text-muted); margin-bottom: 2px; }
+
+    .steps-draft { display: flex; flex-direction: column; gap: 6px; max-height: 210px; overflow-y: auto; }
     .step-chip {
       display: flex; justify-content: space-between; align-items: center; gap: 8px;
       background: var(--surface-alt); border: 1px solid var(--border);
@@ -160,8 +168,8 @@
     }
     .step-chip.dragging { opacity: 0.45; border-style: dashed; }
     .step-chip.warn-date { border-color: #f59e0b; background: #fffbeb; }
-    .step-chip-sub { font-size: 0.72rem; color: var(--text-muted); }
-    .step-warn-txt { font-size: 0.72rem; color: #b45309; font-weight: 700; }
+    .step-chip-sub { font-size: 0.72rem; color: var(--text-muted); margin-top: 2px; }
+    .step-warn-txt { font-size: 0.72rem; color: #b45309; font-weight: 700; margin-top: 2px; }
     .step-actions { display: flex; align-items: center; gap: 2px; }
     .step-actions button { padding: 2px 6px; background: transparent; color: #475569; font-size: 0.85rem; }
     .step-actions button.del-btn { color: #ef4444; font-size: 1rem; }
@@ -215,8 +223,13 @@
     .imp-Basse { background: var(--basse-bg); color: #065f46; border-left-color: var(--basse); }
 
     /* GANTT TIMELINE VIEW */
+    .gantt-toolbar {
+      display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;
+      padding: 10px 18px; background: #f8fafc; border-bottom: 1px solid var(--border); font-size: 0.8rem;
+    }
+    .gantt-legend { display: flex; gap: 14px; flex-wrap: wrap; align-items: center; color: var(--text-muted); }
     .gantt-wrapper { overflow-x: auto; width: 100%; }
-    .gantt-table { min-width: 820px; width: 100%; border-collapse: collapse; }
+    .gantt-table { min-width: 860px; width: 100%; border-collapse: collapse; }
     .gantt-head {
       display: grid; background: var(--surface-alt); border-bottom: 1px solid var(--border);
       position: sticky; top: 0; z-index: 5;
@@ -224,7 +237,7 @@
     .gantt-proj-col {
       padding: 10px 14px; font-size: 0.8rem; font-weight: 700; color: var(--text-muted);
       border-right: 1px solid var(--border); background: var(--surface-alt);
-      position: sticky; left: 0; z-index: 6; display: flex; align-items: center;
+      position: sticky; left: 0; z-index: 6; display: flex; align-items: center; justify-content: space-between;
     }
     .gantt-day-cell {
       text-align: center; padding: 6px 2px; font-size: 0.7rem; font-weight: 600;
@@ -236,30 +249,42 @@
 
     .gantt-row { display: grid; border-bottom: 1px solid var(--border); transition: background 0.12s; }
     .gantt-row:hover { background: #f8fafc; }
-    .gantt-row-label {
-      padding: 10px 14px; border-right: 1px solid var(--border); background: #fff;
-      position: sticky; left: 0; z-index: 4; cursor: pointer;
-      display: flex; flex-direction: column; justify-content: center; gap: 3px;
-    }
-    .gantt-row:hover .gantt-row-label { background: #f8fafc; }
-    .gantt-row-title { font-size: 0.85rem; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .gantt-row-meta { font-size: 0.72rem; color: var(--text-muted); display: flex; justify-content: space-between; gap: 6px; }
+    .gantt-row.project-parent { background: #f8fafc; font-weight: 700; }
+    .gantt-row.step-subrow { background: #ffffff; border-bottom: 1px dashed #e2e8f0; }
+    .gantt-row.step-subrow:hover { background: #f1f5f9; }
 
-    .gantt-timeline-track { position: relative; display: grid; align-items: center; min-height: 52px; }
+    .gantt-row-label {
+      padding: 8px 14px; border-right: 1px solid var(--border); background: inherit;
+      position: sticky; left: 0; z-index: 4; cursor: pointer;
+      display: flex; flex-direction: column; justify-content: center; gap: 2px;
+    }
+    .step-subrow .gantt-row-label { padding-left: 26px; }
+    .gantt-row-title { font-size: 0.84rem; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: flex; align-items: center; gap: 6px; }
+    .step-subrow .gantt-row-title { font-size: 0.79rem; font-weight: 600; color: #334155; }
+    .gantt-row-meta { font-size: 0.71rem; color: var(--text-muted); display: flex; justify-content: space-between; gap: 6px; }
+
+    .gantt-timeline-track { position: relative; display: grid; align-items: center; min-height: 46px; }
+    .step-subrow .gantt-timeline-track { min-height: 36px; }
     .gantt-bg-cell { height: 100%; border-right: 1px solid #f1f5f9; }
     .gantt-bg-cell.weekend { background: rgba(241, 245, 249, 0.65); }
     .gantt-bg-cell.today-col { background: rgba(219, 234, 254, 0.45); border-left: 1px dashed var(--primary); }
 
     .gantt-bar {
-      position: absolute; height: 28px; border-radius: 7px; cursor: pointer;
+      position: absolute; height: 26px; border-radius: 7px; cursor: pointer;
       overflow: hidden; display: flex; align-items: center;
       box-shadow: 0 2px 6px rgba(15, 23, 42, 0.12); z-index: 3;
     }
+    .gantt-bar.step-bar {
+      height: 22px; border-radius: 6px; box-shadow: 0 1px 4px rgba(15, 23, 42, 0.1);
+    }
+    .gantt-bar.overlap-bar {
+      box-shadow: 0 0 0 2px #f97316, 0 2px 6px rgba(249, 115, 22, 0.25);
+    }
     .gantt-bar-fill { height: 100%; transition: width 0.3s ease; }
     .gantt-bar-text {
-      position: absolute; inset: 0; padding: 0 9px;
-      display: flex; align-items: center; justify-content: space-between;
-      font-size: 0.73rem; font-weight: 700; white-space: nowrap; overflow: hidden;
+      position: absolute; inset: 0; padding: 0 8px;
+      display: flex; align-items: center; justify-content: space-between; gap: 6px;
+      font-size: 0.72rem; font-weight: 700; white-space: nowrap; overflow: hidden;
     }
 
     /* KANBAN VIEW */
@@ -292,7 +317,9 @@
     .badges-row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
     .badge { font-size: 0.7rem; font-weight: 700; padding: 3px 9px; border-radius: 99px; text-transform: uppercase; }
     .badge-late { background: #fee2e2; color: #b91c1c; }
+    .badge-step-late { background: #fef3c7; color: #b45309; }
     .badge-shared { background: #e0e7ff; color: #3730a3; }
+    .badge-overlap { background: #ffedd5; color: #c2410c; }
     .proj-title { font-size: 1.05rem; font-weight: 700; margin-top: 5px; }
     .proj-dates { font-size: 0.82rem; color: var(--text-muted); margin-top: 2px; }
     .proj-desc { font-size: 0.88rem; color: #334155; margin: 10px 0; line-height: 1.45; }
@@ -421,6 +448,10 @@
       <div><div class="kpi-label">En Retard</div><div class="kpi-val" id="kpiLate" style="color:#dc2626;">0</div></div>
       <div style="font-size:1.5rem;">⏰</div>
     </div>
+    <div class="kpi-card clickable" onclick="filterByLateSteps()" title="Cliquer pour filtrer les projets avec étapes en retard">
+      <div><div class="kpi-label">Étapes en Retard</div><div class="kpi-val" id="kpiLateSteps" style="color:#d97706;">0</div></div>
+      <div style="font-size:1.5rem;">⚠️</div>
+    </div>
     <div class="kpi-card">
       <div><div class="kpi-label">Priorité Critique / Haute</div><div class="kpi-val" id="kpiUrgent" style="color:#f59e0b;">0</div></div>
       <div style="font-size:1.5rem;">🔥</div>
@@ -457,21 +488,30 @@
             </select>
           </div>
           <div class="row-2 form-group">
-            <div><label>Date de début *</label><input type="date" id="pStart" required onchange="renderDraftSteps()" /></div>
-            <div><label>Date de fin *</label><input type="date" id="pEnd" required onchange="renderDraftSteps()" /></div>
+            <div><label>Date de début *</label><input type="date" id="pStart" required onchange="syncStepDefaultDates(); renderDraftSteps();" /></div>
+            <div><label>Date de fin *</label><input type="date" id="pEnd" required onchange="syncStepDefaultDates(); renderDraftSteps();" /></div>
           </div>
           <div class="form-group">
             <label>Détails du projet</label>
             <textarea id="pDetails"></textarea>
           </div>
           <div class="form-group">
-            <label>Étapes clés (glisser-déposer ou ↑/↓)</label>
+            <label>Étapes clés bornées (début / fin · glisser-déposer ou ↑/↓)</label>
             <div class="step-builder">
               <input type="text" id="stepInput" placeholder="Intitulé de l'étape..." onkeydown="if(event.key==='Enter'){event.preventDefault();addDraftStep();}" />
+              <div class="step-dates-row">
+                <div>
+                  <div class="mini-lbl">Début étape</div>
+                  <input type="date" id="stepStart" title="Début de l'étape" />
+                </div>
+                <div>
+                  <div class="mini-lbl">Fin étape</div>
+                  <input type="date" id="stepEnd" title="Fin de l'étape" />
+                </div>
+              </div>
               <div class="step-meta-row">
-                <input type="date" id="stepDue" title="Échéance de l'étape" />
                 <input type="text" id="stepOwner" placeholder="Responsable" />
-                <button type="button" class="btn-outline" onclick="addDraftStep()">+</button>
+                <button type="button" class="btn-outline" onclick="addDraftStep()">+ Ajouter</button>
               </div>
             </div>
             <div class="steps-draft" id="stepsDraft"></div>
@@ -505,18 +545,26 @@
       </div>
 
       <div class="filter-bar">
-        <input type="text" id="filterSearch" placeholder="🔍 Rechercher un projet, détail ou responsable..." oninput="renderAll()" />
-        <select id="filterPriority" onchange="renderAll()">
+        <div class="search-group">
+          <input type="text" id="filterSearch" placeholder="🔍 Rechercher un projet, détail ou responsable..." onkeydown="if(event.key==='Enter'){event.preventDefault();runSearch();}" />
+          <button type="button" class="btn-primary" onclick="runSearch()">🔍 Rechercher</button>
+          <button type="button" class="btn-outline" id="btnClearSearch" title="Effacer la recherche" onclick="clearSearch()" style="padding:8px 10px;">✕</button>
+        </div>
+        <select id="filterOwner" title="Filtrer par responsable d'étape">
+          <option value="all">👤 Tous responsables</option>
+        </select>
+        <select id="filterPriority">
           <option value="all">Toutes priorités</option>
           <option value="Critique">Critique</option>
           <option value="Haute">Haute</option>
           <option value="Normale">Normale</option>
           <option value="Basse">Basse</option>
         </select>
-        <select id="filterStatus" onchange="renderAll()">
+        <select id="filterStatus">
           <option value="all">Tous statuts</option>
           <option value="active">En cours (&lt; 100%)</option>
-          <option value="late">En retard</option>
+          <option value="late">En retard (projet)</option>
+          <option value="step_late">⚠️ Étapes en retard</option>
           <option value="done">Terminés (100%)</option>
         </select>
         <select id="templateSelect" onchange="applyTemplateFromSelect(this)" style="font-size:0.82rem;">
@@ -526,7 +574,20 @@
       </div>
 
       <div id="calendarView"><div class="cal-grid" id="calendarGrid"></div></div>
-      <div id="ganttView" style="display:none;"><div class="gantt-wrapper" id="ganttContainer"></div></div>
+      <div id="ganttView" style="display:none;">
+        <div class="gantt-toolbar">
+          <div class="gantt-legend">
+            <span><strong style="color:#0f172a;">■</strong> Barre projet</span>
+            <span><strong style="color:#2563eb;">▬</strong> Étape clé bornée</span>
+            <span><strong style="color:#ea580c;">🟠 Contour orange</strong> : chevauchement entre étapes</span>
+          </div>
+          <div style="display:flex; gap:6px;">
+            <button type="button" class="btn-outline btn-xs" onclick="toggleAllGanttSteps(true)">Déplier toutes les étapes</button>
+            <button type="button" class="btn-outline btn-xs" onclick="toggleAllGanttSteps(false)">Replier</button>
+          </div>
+        </div>
+        <div class="gantt-wrapper" id="ganttContainer"></div>
+      </div>
       <div id="kanbanView" style="display:none;"><div class="kanban-board" id="kanbanBoard"></div></div>
       <div id="listView" style="display:none;"><div class="project-list" id="projectList"></div></div>
     </section>
@@ -592,11 +653,26 @@
   let templates = [];
   let draftSteps = [];
   let draggedDraftIdx = null;
+  let expandedGanttProjects = new Set();
+  let hasInitializedGanttExpand = false;
   let currentDate = new Date();
   let ganttScale = "month";
   let isSyncing = false;
   let lastDeleted = null;
   let undoTimer = null;
+
+  function normalizeStep(s, fallbackStart = "", fallbackEnd = "") {
+    const start = s.start || s.due || fallbackStart || "";
+    const end = s.end || s.due || start || fallbackEnd || "";
+    return {
+      text: String(s.text || "").trim(),
+      start,
+      end,
+      due: end,
+      owner: String(s.owner || "").trim(),
+      done: Boolean(s.done)
+    };
+  }
 
   function mergeProjectsList() {
     const map = new Map();
@@ -606,8 +682,54 @@
         map.set(String(sp.id), { ...sp, _isShared: true });
       }
     }
-    projects = Array.from(map.values());
+    projects = Array.from(map.values()).map(p => ({
+      ...p,
+      steps: Array.isArray(p.steps) ? p.steps.map(s => normalizeStep(s, p.start, p.end)) : []
+    }));
+
+    if (!hasInitializedGanttExpand && projects.length > 0) {
+      projects.forEach(p => expandedGanttProjects.add(String(p.id)));
+      hasInitializedGanttExpand = true;
+    }
+    syncOwnerFilterOptions();
     renderAll();
+  }
+
+  function syncOwnerFilterOptions() {
+    const sel = document.getElementById("filterOwner");
+    if (!sel) return;
+    const prevValue = sel.value;
+    const ownersMap = new Map();
+    let hasUnassigned = false;
+
+    for (const p of projects) {
+      for (const s of (p.steps || [])) {
+        const raw = String(s.owner || "").trim();
+        if (!raw) {
+          hasUnassigned = true;
+        } else {
+          const key = raw.toLowerCase();
+          if (!ownersMap.has(key)) ownersMap.set(key, raw);
+        }
+      }
+    }
+
+    const sortedOwners = Array.from(ownersMap.values()).sort((a, b) =>
+      a.localeCompare(b, "fr", { sensitivity: "base" })
+    );
+
+    let html = `<option value="all">👤 Tous responsables</option>`;
+    if (hasUnassigned) {
+      html += `<option value="__none__">Sans responsable</option>`;
+    }
+    html += sortedOwners.map(o => `<option value="${escapeHtml(o)}">👤 ${escapeHtml(o)}</option>`).join("");
+
+    sel.innerHTML = html;
+    if (prevValue && Array.from(sel.options).some(opt => opt.value === prevValue)) {
+      sel.value = prevValue;
+    } else {
+      sel.value = "all";
+    }
   }
 
   function updateSyncBadge(customMsg = null) {
@@ -725,6 +847,8 @@
       sharedProjects = [];
       projects = [];
       templates = [];
+      hasInitializedGanttExpand = false;
+      expandedGanttProjects.clear();
       document.getElementById("appShell").style.display = "none";
       document.getElementById("authScreen").style.display = "grid";
     }
@@ -747,7 +871,7 @@
       name,
       importance: document.getElementById("pImportance").value,
       details: document.getElementById("pDetails").value.trim(),
-      steps: draftSteps.map(s => ({ text: s.text, due: s.due || "", owner: s.owner || "", done: false }))
+      steps: draftSteps.map(s => ({ text: s.text, start: s.start || "", end: s.end || "", owner: s.owner || "", done: false }))
     };
     isSyncing = true;
     updateSyncBadge();
@@ -768,7 +892,9 @@
     document.getElementById("pImportance").value = tpl.importance || "Normale";
     document.getElementById("pDetails").value = tpl.details || "";
     setDefaultDates();
-    draftSteps = (tpl.steps || []).map(s => ({ ...s, done: false }));
+    const pStart = document.getElementById("pStart").value;
+    const pEnd = document.getElementById("pEnd").value;
+    draftSteps = (tpl.steps || []).map(s => normalizeStep({ ...s, done: false }, pStart, pEnd));
     renderDraftSteps();
   };
 
@@ -782,8 +908,51 @@
     return Boolean(p.end && p.end < today && getProgress(p) < 100);
   }
 
-  function isStepPastProjectEnd(step, projectEnd) {
-    return Boolean(step?.due && projectEnd && step.due > projectEnd);
+  function isStepLate(step, projectStart, projectEnd, todayStr = toIso(new Date())) {
+    if (step?.done) return false;
+    const st = normalizeStep(step, projectStart, projectEnd);
+    const deadline = st.end || st.due || "";
+    return Boolean(deadline && deadline < todayStr);
+  }
+
+  function countLateStepsInProject(p, todayStr = toIso(new Date())) {
+    return (p.steps || []).filter(s => isStepLate(s, p.start, p.end, todayStr)).length;
+  }
+
+  function hasLateSteps(p) {
+    return countLateStepsInProject(p) > 0;
+  }
+
+  function getStepDateIssue(step, projectStart, projectEnd) {
+    const st = normalizeStep(step, projectStart, projectEnd);
+    if (st.start && st.end && st.end < st.start) {
+      return "Fin d'étape antérieure au début";
+    }
+    if (st.end && projectEnd && st.end > projectEnd) {
+      return "Dépasse la fin du projet";
+    }
+    if (st.start && projectStart && st.start < projectStart) {
+      return "Commence avant le début du projet";
+    }
+    return "";
+  }
+
+  function getOverlappingStepIndices(steps) {
+    const overlapping = new Set();
+    const list = Array.isArray(steps) ? steps : [];
+    for (let i = 0; i < list.length; i++) {
+      const a = normalizeStep(list[i]);
+      if (!a.start || !a.end) continue;
+      for (let j = i + 1; j < list.length; j++) {
+        const b = normalizeStep(list[j]);
+        if (!b.start || !b.end) continue;
+        if (a.start <= b.end && b.start <= a.end) {
+          overlapping.add(i);
+          overlapping.add(j);
+        }
+      }
+    }
+    return overlapping;
   }
 
   function canEditProject(p) {
@@ -795,16 +964,31 @@
 
   function getFilteredProjects() {
     const q = (document.getElementById("filterSearch")?.value || "").trim().toLowerCase();
+    const ownerFilter = document.getElementById("filterOwner")?.value || "all";
     const prio = document.getElementById("filterPriority")?.value || "all";
     const status = document.getElementById("filterStatus")?.value || "all";
 
     return projects.filter(p => {
       if (prio !== "all" && p.importance !== prio) return false;
+
+      if (ownerFilter !== "all") {
+        const steps = Array.isArray(p.steps) ? p.steps : [];
+        if (ownerFilter === "__none__") {
+          const hasNoOwnerStep = steps.some(s => !String(s.owner || "").trim());
+          if (!hasNoOwnerStep) return false;
+        } else {
+          const targetOwner = ownerFilter.toLowerCase();
+          const hasOwnerStep = steps.some(s => String(s.owner || "").trim().toLowerCase() === targetOwner);
+          if (!hasOwnerStep) return false;
+        }
+      }
+
       const prog = getProgress(p);
       const late = isProjectLate(p);
       if (status === "active" && prog >= 100) return false;
       if (status === "done" && prog < 100) return false;
       if (status === "late" && !late) return false;
+      if (status === "step_late" && !hasLateSteps(p)) return false;
 
       if (q) {
         const inName = (p.name || "").toLowerCase().includes(q);
@@ -818,8 +1002,31 @@
     });
   }
 
+  window.filterByLateSteps = function() {
+    const sel = document.getElementById("filterStatus");
+    if (!sel) return;
+    sel.value = sel.value === "step_late" ? "all" : "step_late";
+    renderAll();
+  };
+
+  window.runSearch = function() {
+    const input = document.getElementById("filterSearch");
+    if (input) input.focus();
+    renderAll();
+  };
+
+  window.clearSearch = function() {
+    const input = document.getElementById("filterSearch");
+    if (input) {
+      input.value = "";
+      input.focus();
+    }
+    renderAll();
+  };
+
   window.resetFilters = function() {
     document.getElementById("filterSearch").value = "";
+    document.getElementById("filterOwner").value = "all";
     document.getElementById("filterPriority").value = "all";
     document.getElementById("filterStatus").value = "all";
     renderAll();
@@ -860,21 +1067,41 @@
     await setDoc(doc(db, "users", ownerUid, "projects", docId), stripInternalFields(payload));
   }
 
+  window.syncStepDefaultDates = function() {
+    const pStart = document.getElementById("pStart").value;
+    const pEnd = document.getElementById("pEnd").value;
+    const sStart = document.getElementById("stepStart");
+    const sEnd = document.getElementById("stepEnd");
+    if (sStart && !sStart.value && pStart) sStart.value = pStart;
+    if (sEnd && !sEnd.value && pEnd) sEnd.value = pEnd;
+  };
+
   window.addDraftStep = function() {
     const input = document.getElementById('stepInput');
-    const dueInput = document.getElementById('stepDue');
+    const startInput = document.getElementById('stepStart');
+    const endInput = document.getElementById('stepEnd');
     const ownerInput = document.getElementById('stepOwner');
     const val = input.value.trim();
     if (!val) return;
+
+    const stStart = startInput.value || document.getElementById('pStart').value || '';
+    const stEnd = endInput.value || stStart || document.getElementById('pEnd').value || '';
+    if (stStart && stEnd && stEnd < stStart) {
+      alert("La date de fin de l'étape doit être postérieure ou égale à sa date de début.");
+      return;
+    }
+
     draftSteps.push({
       text: val,
-      due: dueInput.value || '',
+      start: stStart,
+      end: stEnd,
+      due: stEnd,
       owner: ownerInput.value.trim() || '',
       done: false
     });
     input.value = '';
-    dueInput.value = '';
     ownerInput.value = '';
+    syncStepDefaultDates();
     renderDraftSteps();
   };
 
@@ -892,18 +1119,32 @@
     renderDraftSteps();
   };
 
+  function formatStepRange(s) {
+    const st = normalizeStep(s);
+    if (!st.start && !st.end) return "";
+    if (!st.start || st.start === st.end) return `📅 ${formatFr(st.end || st.start)}`;
+    return `📅 ${formatFr(st.start)} → ${formatFr(st.end)}`;
+  }
+
   function renderDraftSteps() {
+    const projStart = document.getElementById("pStart")?.value || "";
     const projEnd = document.getElementById("pEnd")?.value || "";
+    const overlaps = getOverlappingStepIndices(draftSteps);
+
     document.getElementById('stepsDraft').innerHTML = draftSteps.map((s, i) => {
-      const warn = isStepPastProjectEnd(s, projEnd);
-      const meta = [s.owner ? `👤 ${escapeHtml(s.owner)}` : '', s.due ? `📅 ${formatFr(s.due)}` : ''].filter(Boolean).join(' · ');
+      const issue = getStepDateIssue(s, projStart, projEnd);
+      const isOverlap = overlaps.has(i);
+      const dateStr = formatStepRange(s);
+      const meta = [dateStr, s.owner ? `👤 ${escapeHtml(s.owner)}` : ''].filter(Boolean).join(' · ');
+
       return `
-        <div class="step-chip ${warn ? 'warn-date' : ''}" draggable="true"
+        <div class="step-chip ${issue ? 'warn-date' : ''}" draggable="true"
              ondragstart="dragDraftStart(${i})" ondragover="event.preventDefault()" ondrop="dragDraftDrop(${i})">
           <div>
             <div>⋮⋮ ${i + 1}. ${escapeHtml(s.text)}</div>
             ${meta ? `<div class="step-chip-sub">${meta}</div>` : ''}
-            ${warn ? `<div class="step-warn-txt">⚠️ Échéance après la fin du projet</div>` : ''}
+            ${isOverlap ? `<div class="step-chip-sub" style="color:#c2410c; font-weight:600;">🔀 Chevauchement avec une autre étape</div>` : ''}
+            ${issue ? `<div class="step-warn-txt">⚠️ ${escapeHtml(issue)}</div>` : ''}
           </div>
           <div class="step-actions">
             <button type="button" title="Monter" onclick="moveDraftStep(${i}, -1)">↑</button>
@@ -949,12 +1190,13 @@
       start,
       end,
       details: document.getElementById('pDetails').value.trim(),
-      steps: [...draftSteps],
+      steps: draftSteps.map(s => normalizeStep(s, start, end)),
       sharedWith: existing?.sharedWith || [],
       sharedEditors: existing?.sharedEditors || [],
       history: addHistoryEntry(existing || {}, isEdit ? `Projet modifié (${name})` : `Projet créé (${name})`)
     };
 
+    expandedGanttProjects.add(String(id));
     await persistProject(payload, existing?._ownerUid || currentUser.uid);
     resetForm();
   };
@@ -971,9 +1213,10 @@
       name: clonedName,
       sharedWith: [],
       sharedEditors: [],
-      steps: (p.steps || []).map(s => ({ ...s, done: false })),
+      steps: (p.steps || []).map(s => ({ ...normalizeStep(s, p.start, p.end), done: false })),
       history: addHistoryEntry({}, `Dupliqué depuis "${p.name}"`)
     };
+    expandedGanttProjects.add(String(newId));
     await persistProject(cloned, currentUser.uid);
   };
 
@@ -988,7 +1231,8 @@
     document.getElementById('pStart').value = p.start;
     document.getElementById('pEnd').value = p.end;
     document.getElementById('pDetails').value = p.details || '';
-    draftSteps = JSON.parse(JSON.stringify(p.steps || []));
+    draftSteps = (p.steps || []).map(s => normalizeStep(s, p.start, p.end));
+    syncStepDefaultDates();
     renderDraftSteps();
     document.getElementById('formTitle').textContent = "✏️ Modifier le Projet";
     document.getElementById('btnCancelEdit').style.display = "inline-flex";
@@ -1128,10 +1372,11 @@
     document.getElementById('projectForm').reset();
     document.getElementById('editId').value = '';
     draftSteps = [];
+    setDefaultDates();
+    syncStepDefaultDates();
     renderDraftSteps();
     document.getElementById('formTitle').textContent = "➕ Nouveau Projet";
     document.getElementById('btnCancelEdit').style.display = "none";
-    setDefaultDates();
   };
 
   function setDefaultDates() {
@@ -1150,6 +1395,20 @@
     p.history = addHistoryEntry(p, `${step.done ? "Étape validée" : "Étape rouverte"} : "${step.text}"`);
     await persistProject(p, p._ownerUid || currentUser.uid);
     if (document.getElementById('detailModal').classList.contains('open')) openProjectModal(projId);
+  };
+
+  window.toggleGanttExpand = function(projId) {
+    const key = String(projId);
+    if (expandedGanttProjects.has(key)) expandedGanttProjects.delete(key);
+    else expandedGanttProjects.add(key);
+    renderGantt();
+  };
+
+  window.toggleAllGanttSteps = function(expand) {
+    const visible = getFilteredProjects();
+    if (expand) visible.forEach(p => expandedGanttProjects.add(String(p.id)));
+    else expandedGanttProjects.clear();
+    renderGantt();
   };
 
   window.changeGanttScale = function(scale) {
@@ -1263,6 +1522,25 @@
     grid.innerHTML = html;
   }
 
+  function buildBarHtml(startIso, endIso, rangeStartIso, rangeEndIso, days, totalDays, fillPct, colorMain, colorLight, colorText, labelLeft, labelRight, extraClass, onClickAttr) {
+    if (!startIso || !endIso || endIso < rangeStartIso || startIso > rangeEndIso) return '';
+    const clampedStart = startIso < rangeStartIso ? rangeStartIso : startIso;
+    const clampedEnd = endIso > rangeEndIso ? rangeEndIso : endIso;
+    const startIdx = days.findIndex(d => toIso(d) === clampedStart);
+    const endIdx = days.findIndex(d => toIso(d) === clampedEnd);
+    if (startIdx === -1 || endIdx === -1) return '';
+    const leftPct = (startIdx / totalDays) * 100;
+    const widthPct = ((endIdx - startIdx + 1) / totalDays) * 100;
+    return `
+      <div class="gantt-bar ${extraClass}" onclick="${onClickAttr}" style="left:calc(${leftPct}% + 2px); width:calc(${widthPct}% - 4px); background:${colorLight}; border:1px solid ${colorMain};">
+        <div class="gantt-bar-fill" style="width:${fillPct}%; background:${colorMain}; opacity:0.85;"></div>
+        <div class="gantt-bar-text" style="color:${fillPct > 55 ? '#fff' : colorText};">
+          <span>${labelLeft}</span>
+          ${labelRight ? `<span>${labelRight}</span>` : ''}
+        </div>
+      </div>`;
+  }
+
   function renderGantt(range = getGanttRange()) {
     const visibleProjects = getFilteredProjects();
     const container = document.getElementById('ganttContainer');
@@ -1272,10 +1550,10 @@
     const rangeEndIso = toIso(days[totalDays - 1]);
     const todayStr = toIso(new Date());
     const minCellPx = ganttScale === "month" ? 24 : (ganttScale === "weeks" ? 18 : 12);
-    const colTemplate = `225px repeat(${totalDays}, minmax(${minCellPx}px, 1fr))`;
+    const colTemplate = `250px repeat(${totalDays}, minmax(${minCellPx}px, 1fr))`;
     const dayLetters = ['D', 'L', 'M', 'M', 'J', 'V', 'S'];
 
-    let headerCells = `<div class="gantt-proj-col">Projet & Avancement</div>`;
+    let headerCells = `<div class="gantt-proj-col">Projet & Étapes détaillées</div>`;
     for (const dt of days) {
       const iso = toIso(dt);
       headerCells += `<div class="gantt-day-cell ${dt.getDay() === 0 || dt.getDay() === 6 ? 'weekend' : ''} ${iso === todayStr ? 'today-col' : ''}"><span>${dayLetters[dt.getDay()]}</span><strong>${dt.getDate()}</strong></div>`;
@@ -1287,41 +1565,81 @@
       return;
     }
 
+    function makeBgCells() {
+      let out = '';
+      for (const dt of days) {
+        const iso = toIso(dt);
+        out += `<div class="gantt-bg-cell ${dt.getDay() === 0 || dt.getDay() === 6 ? 'weekend' : ''} ${iso === todayStr ? 'today-col' : ''}"></div>`;
+      }
+      return out;
+    }
+
     const rowsHtml = sorted.map(p => {
       const prog = getProgress(p);
       const late = isProjectLate(p);
       const theme = getImpTheme(p.importance);
-      let bgCells = '';
-      for (const dt of days) {
-        const iso = toIso(dt);
-        bgCells += `<div class="gantt-bg-cell ${dt.getDay() === 0 || dt.getDay() === 6 ? 'weekend' : ''} ${iso === todayStr ? 'today-col' : ''}"></div>`;
-      }
+      const steps = Array.isArray(p.steps) ? p.steps : [];
+      const overlaps = getOverlappingStepIndices(steps);
+      const isExpanded = expandedGanttProjects.has(String(p.id));
+      const bgCells = makeBgCells();
 
-      let barHtml = '';
-      if (p.end >= rangeStartIso && p.start <= rangeEndIso) {
-        const clampedStart = p.start < rangeStartIso ? rangeStartIso : p.start;
-        const clampedEnd = p.end > rangeEndIso ? rangeEndIso : p.end;
-        const startIdx = days.findIndex(d => toIso(d) === clampedStart);
-        const endIdx = days.findIndex(d => toIso(d) === clampedEnd);
-        if (startIdx !== -1 && endIdx !== -1) {
-          const leftPct = (startIdx / totalDays) * 100;
-          const widthPct = ((endIdx - startIdx + 1) / totalDays) * 100;
-          barHtml = `
-            <div class="gantt-bar" onclick="openProjectModal(${p.id})" style="left:calc(${leftPct}% + 2px); width:calc(${widthPct}% - 4px); background:${theme.light}; border:1px solid ${late ? '#dc2626' : theme.main};">
-              <div class="gantt-bar-fill" style="width:${prog}%; background:${theme.main}; opacity:0.85;"></div>
-              <div class="gantt-bar-text" style="color:${prog > 55 ? '#fff' : theme.text};"><span>${late ? '⏰ ' : ''}${escapeHtml(p.name)}</span><span>${prog}%</span></div>
-            </div>`;
-        }
-      }
+      const projBarHtml = buildBarHtml(
+        p.start, p.end, rangeStartIso, rangeEndIso, days, totalDays, prog,
+        late ? '#dc2626' : theme.main, theme.light, theme.text,
+        `${late ? '⏰ ' : ''}${escapeHtml(p.name)}`, `${prog}%`,
+        '', `openProjectModal(${p.id})`
+      );
 
-      return `
-        <div class="gantt-row" style="grid-template-columns:${colTemplate};">
-          <div class="gantt-row-label" onclick="openProjectModal(${p.id})">
-            <div class="gantt-row-title">${escapeHtml(p.name)}</div>
-            <div class="gantt-row-meta"><span style="color:${late ? '#dc2626' : theme.main}; font-weight:700;">${late ? '⏰ Retard' : '● ' + p.importance}</span><span><strong>${prog}%</strong></span></div>
+      const parentRow = `
+        <div class="gantt-row project-parent" style="grid-template-columns:${colTemplate};">
+          <div class="gantt-row-label" onclick="toggleGanttExpand('${p.id}')">
+            <div class="gantt-row-title">
+              <span>${steps.length ? (isExpanded ? '▾' : '▸') : '•'}</span>
+              <span>${escapeHtml(p.name)}</span>
+              ${overlaps.size ? `<span class="badge badge-overlap" style="font-size:0.62rem; padding:1px 6px;">🔀 ${overlaps.size} chev.</span>` : ''}
+            </div>
+            <div class="gantt-row-meta">
+              <span style="color:${late ? '#dc2626' : theme.main}; font-weight:700;">${late ? '⏰ Retard' : '● ' + p.importance}</span>
+              <span>${steps.length} étape(s) · <strong>${prog}%</strong></span>
+            </div>
           </div>
-          <div class="gantt-timeline-track" style="grid-column:2 / span ${totalDays}; grid-template-columns:repeat(${totalDays}, minmax(${minCellPx}px, 1fr));">${bgCells}${barHtml}</div>
+          <div class="gantt-timeline-track" style="grid-column:2 / span ${totalDays}; grid-template-columns:repeat(${totalDays}, minmax(${minCellPx}px, 1fr));">${bgCells}${projBarHtml}</div>
         </div>`;
+
+      const stepRows = isExpanded ? steps.map((s, idx) => {
+        const st = normalizeStep(s, p.start, p.end);
+        const isOv = overlaps.has(idx);
+        const sLate = isStepLate(s, p.start, p.end, todayStr);
+        const stepColor = st.done ? '#10b981' : (sLate ? '#dc2626' : (isOv ? '#ea580c' : theme.main));
+        const stepBg = st.done ? '#d1fae5' : (sLate ? '#fee2e2' : (isOv ? '#ffedd5' : '#f1f5f9'));
+        const stepText = st.done ? '#065f46' : (sLate ? '#991b1b' : (isOv ? '#9a3412' : '#1e293b'));
+        const sBar = buildBarHtml(
+          st.start, st.end, rangeStartIso, rangeEndIso, days, totalDays,
+          st.done ? 100 : 35,
+          stepColor, stepBg, stepText,
+          `${st.done ? '✓ ' : (sLate ? '⏰ ' : (isOv ? '🔀 ' : ''))}${escapeHtml(st.text)}`,
+          st.owner ? escapeHtml(st.owner) : '',
+          `step-bar ${isOv ? 'overlap-bar' : ''}`,
+          `toggleStep(${p.id}, ${idx})`
+        );
+
+        return `
+          <div class="gantt-row step-subrow" style="grid-template-columns:${colTemplate};">
+            <div class="gantt-row-label" onclick="toggleStep(${p.id}, ${idx})" title="Cliquer pour valider / rouvrir l'étape">
+              <div class="gantt-row-title">
+                <span>${st.done ? '☑' : (sLate ? '⏰' : '☐')}</span>
+                <span style="${st.done ? 'text-decoration:line-through; opacity:0.75;' : (sLate ? 'color:#b91c1c; font-weight:700;' : '')}">${escapeHtml(st.text)}</span>
+              </div>
+              <div class="gantt-row-meta">
+                <span>${st.start ? `${formatFr(st.start)} → ${formatFr(st.end)}` : 'Dates non définies'}</span>
+                ${st.owner ? `<span>👤 ${escapeHtml(st.owner)}</span>` : ''}
+              </div>
+            </div>
+            <div class="gantt-timeline-track" style="grid-column:2 / span ${totalDays}; grid-template-columns:repeat(${totalDays}, minmax(${minCellPx}px, 1fr));">${makeBgCells()}${sBar}</div>
+          </div>`;
+      }).join('') : '';
+
+      return parentRow + stepRows;
     }).join('');
 
     container.innerHTML = `<div class="gantt-table"><div class="gantt-head" style="grid-template-columns:${colTemplate};">${headerCells}</div>${rowsHtml}</div>`;
@@ -1349,6 +1667,7 @@
               <div class="badges-row" style="margin-bottom:6px;">
                 <span class="badge imp-${p.importance}">${p.importance}</span>
                 ${late ? `<span class="badge badge-late">⏰ Retard</span>` : ''}
+                ${hasLateSteps(p) ? `<span class="badge badge-step-late">⚠️ Étape retard</span>` : ''}
               </div>
               <div style="font-weight:700; font-size:0.92rem;">${escapeHtml(p.name)}</div>
               <div style="font-size:0.75rem; color:var(--text-muted); margin-top:4px;">📅 ${formatFr(p.start)} → ${formatFr(p.end)}</div>
@@ -1366,6 +1685,7 @@
     const visibleProjects = getFilteredProjects();
     const container = document.getElementById('projectList');
     const sorted = [...visibleProjects].sort((a, b) => a.start.localeCompare(b.start));
+    const todayStr = toIso(new Date());
 
     if (!sorted.length) {
       container.innerHTML = `<div style="padding:24px; text-align:center; color:var(--text-muted);">Aucun projet à afficher.</div>`;
@@ -1375,9 +1695,11 @@
     container.innerHTML = sorted.map(p => {
       const prog = getProgress(p);
       const late = isProjectLate(p);
+      const stepLateProj = hasLateSteps(p);
       const color = getImpTheme(p.importance).main;
       const hist = Array.isArray(p.history) ? p.history.slice(0, 4) : [];
       const isOwner = !p._ownerUid || p._ownerUid === currentUser?.uid;
+      const overlaps = getOverlappingStepIndices(p.steps || []);
 
       return `
         <div class="proj-card ${late ? 'late' : ''}">
@@ -1386,7 +1708,9 @@
               <div class="badges-row">
                 <span class="badge imp-${p.importance}">Priorité ${p.importance}</span>
                 ${late ? `<span class="badge badge-late">⏰ En retard</span>` : ''}
+                ${stepLateProj ? `<span class="badge badge-step-late">⚠️ Étapes en retard</span>` : ''}
                 ${p._isShared ? `<span class="badge badge-shared">🤝 Partagé</span>` : ''}
+                ${overlaps.size ? `<span class="badge badge-overlap">🔀 Chevauchement</span>` : ''}
               </div>
               <div class="proj-title">${escapeHtml(p.name)}</div>
               <div class="proj-dates">📅 Du ${formatFr(p.start)} au ${formatFr(p.end)}</div>
@@ -1405,14 +1729,17 @@
           </div>
           <div class="checklist">
             ${(p.steps || []).map((s, idx) => {
-              const stepWarn = isStepPastProjectEnd(s, p.end);
-              const metaParts = [s.owner ? `👤 ${escapeHtml(s.owner)}` : '', s.due ? `📅 ${formatFr(s.due)}` : ''].filter(Boolean);
+              const issue = getStepDateIssue(s, p.start, p.end);
+              const sLate = isStepLate(s, p.start, p.end, todayStr);
+              const rangeTxt = formatStepRange(s);
+              const metaParts = [rangeTxt, s.owner ? `👤 ${escapeHtml(s.owner)}` : ''].filter(Boolean);
               return `
-                <div class="check-item ${s.done ? 'done' : ''} ${stepWarn ? 'warn-date' : ''}" onclick="toggleStep(${p.id}, ${idx})">
+                <div class="check-item ${s.done ? 'done' : ''} ${(issue || sLate) ? 'warn-date' : ''}" onclick="toggleStep(${p.id}, ${idx})">
                   <input type="checkbox" ${s.done ? 'checked' : ''} readonly />
                   <span>${escapeHtml(s.text)}</span>
                   ${metaParts.length ? `<span class="step-tag">(${metaParts.join(' · ')})</span>` : ''}
-                  ${stepWarn ? `<span class="step-warn-badge">⚠️ &gt; fin</span>` : ''}
+                  ${sLate ? `<span class="step-warn-badge">⏰ Étape en retard</span>` : ''}
+                  ${issue ? `<span class="step-warn-badge">⚠️ ${escapeHtml(issue)}</span>` : ''}
                 </div>`;
             }).join('')}
           </div>
@@ -1432,9 +1759,11 @@
     if (!p) return;
     const prog = getProgress(p);
     const late = isProjectLate(p);
+    const stepLateProj = hasLateSteps(p);
     const color = getImpTheme(p.importance).main;
     const hist = Array.isArray(p.history) ? p.history : [];
     const isOwner = !p._ownerUid || p._ownerUid === currentUser?.uid;
+    const todayStr = toIso(new Date());
 
     document.getElementById('modalContent').innerHTML = `
       <div style="display:flex; justify-content:space-between; align-items:start; gap:10px;">
@@ -1442,6 +1771,7 @@
           <div class="badges-row">
             <span class="badge imp-${p.importance}">Priorité ${p.importance}</span>
             ${late ? `<span class="badge badge-late">⏰ En retard</span>` : ''}
+            ${stepLateProj ? `<span class="badge badge-step-late">⚠️ Étapes en retard</span>` : ''}
             ${p._isShared ? `<span class="badge badge-shared">🤝 Partagé</span>` : ''}
           </div>
           <h2 style="margin-top:6px;">${escapeHtml(p.name)}</h2>
@@ -1456,14 +1786,17 @@
       </div>
       <div class="checklist" style="margin:14px 0 18px;">
         ${(p.steps || []).map((s, idx) => {
-          const stepWarn = isStepPastProjectEnd(s, p.end);
-          const metaParts = [s.owner ? `👤 ${escapeHtml(s.owner)}` : '', s.due ? `📅 ${formatFr(s.due)}` : ''].filter(Boolean);
+          const issue = getStepDateIssue(s, p.start, p.end);
+          const sLate = isStepLate(s, p.start, p.end, todayStr);
+          const rangeTxt = formatStepRange(s);
+          const metaParts = [rangeTxt, s.owner ? `👤 ${escapeHtml(s.owner)}` : ''].filter(Boolean);
           return `
-            <div class="check-item ${s.done ? 'done' : ''} ${stepWarn ? 'warn-date' : ''}" onclick="toggleStep(${p.id}, ${idx})">
+            <div class="check-item ${s.done ? 'done' : ''} ${(issue || sLate) ? 'warn-date' : ''}" onclick="toggleStep(${p.id}, ${idx})">
               <input type="checkbox" ${s.done ? 'checked' : ''} readonly />
               <span>${escapeHtml(s.text)}</span>
               ${metaParts.length ? `<span class="step-tag">(${metaParts.join(' · ')})</span>` : ''}
-              ${stepWarn ? `<span class="step-warn-badge">⚠️ &gt; fin</span>` : ''}
+              ${sLate ? `<span class="step-warn-badge">⏰ Étape en retard</span>` : ''}
+              ${issue ? `<span class="step-warn-badge">⚠️ ${escapeHtml(issue)}</span>` : ''}
             </div>`;
         }).join('')}
       </div>
@@ -1613,20 +1946,17 @@
         for (const raw of list) {
           if (!raw || !raw.name) continue;
           const id = raw.id ? Number(raw.id) : Date.now() + count;
+          const pStart = raw.start || toIso(new Date());
+          const pEnd = raw.end || pStart;
           const clean = {
             id,
             name: String(raw.name).trim(),
             importance: ["Critique", "Haute", "Normale", "Basse"].includes(raw.importance) ? raw.importance : "Normale",
-            start: raw.start || toIso(new Date()),
-            end: raw.end || raw.start || toIso(new Date()),
+            start: pStart,
+            end: pEnd,
             details: String(raw.details || "").trim(),
             steps: Array.isArray(raw.steps)
-              ? raw.steps.map(s => ({
-                  text: String(s.text || "").trim(),
-                  due: String(s.due || "").trim(),
-                  owner: String(s.owner || "").trim(),
-                  done: Boolean(s.done)
-                })).filter(s => s.text)
+              ? raw.steps.map(s => normalizeStep(s, pStart, pEnd)).filter(s => s.text)
               : [],
             sharedWith: Array.isArray(raw.sharedWith) ? raw.sharedWith : [],
             sharedEditors: Array.isArray(raw.sharedEditors) ? raw.sharedEditors : [],
@@ -1648,20 +1978,31 @@
   };
 
   function renderKPIs() {
+    const todayStr = toIso(new Date());
+    const lateStepsTotal = projects.reduce((acc, p) => acc + countLateStepsInProject(p, todayStr), 0);
+
     document.getElementById('kpiTotal').textContent = projects.length;
     document.getElementById('kpiActive').textContent = projects.filter(p => getProgress(p) < 100).length;
     document.getElementById('kpiLate').textContent = projects.filter(p => isProjectLate(p)).length;
+    document.getElementById('kpiLateSteps').textContent = lateStepsTotal;
     document.getElementById('kpiUrgent').textContent = projects.filter(p => p.importance === 'Critique' || p.importance === 'Haute').length;
     const avg = projects.length ? Math.round(projects.reduce((acc, p) => acc + getProgress(p), 0) / projects.length) : 0;
     document.getElementById('kpiAvg').textContent = avg + '%';
   }
 
   function toIso(dt) { return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`; }
-  function formatFr(iso) { const [y, m, d] = iso.split('-'); return `${d}/${m}/${y}`; }
+  function formatFr(iso) { if (!iso) return ""; const [y, m, d] = iso.split('-'); return `${d}/${m}/${y}`; }
   function escapeHtml(str) { return String(str || '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m])); }
   function renderAll() { renderKPIs(); renderMonthViews(); renderKanban(); renderProjectList(); }
+  window.renderAll = renderAll;
+
+  document.getElementById("filterSearch")?.addEventListener("input", renderAll);
+  document.getElementById("filterOwner")?.addEventListener("change", renderAll);
+  document.getElementById("filterPriority")?.addEventListener("change", renderAll);
+  document.getElementById("filterStatus")?.addEventListener("change", renderAll);
 
   setDefaultDates();
+  syncStepDefaultDates();
 </script>
 </body>
 </html>
