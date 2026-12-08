@@ -263,7 +263,7 @@
     }
     .step-subrow .gantt-row-label { padding-left: 26px; }
     .gantt-row-title { font-size: 0.84rem; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: flex; align-items: center; gap: 6px; }
-    .step-subrow .gantt-row-title { font-size: 0.79rem; font-weight: 600; color: #334155; }
+    .step-subrow .gantt-row-title { font-size: 0.78rem; font-weight: 600; color: #334155; }
     .gantt-row-meta { font-size: 0.71rem; color: var(--text-muted); display: flex; justify-content: space-between; gap: 6px; }
 
     .gantt-timeline-track { position: relative; display: grid; align-items: center; min-height: 46px; }
@@ -581,7 +581,7 @@
         <div class="gantt-toolbar">
           <div class="gantt-legend">
             <span><strong style="color:#0f172a;">■</strong> Barre projet</span>
-            <span><strong style="color:#2563eb;">▬</strong> Étape clé bornée</span>
+            <span><strong style="color:#2563eb;">▬</strong> Étape clé bornée (mêmes lignes si sans chevauchement)</span>
             <span><strong style="color:#ea580c;">🟠 Contour orange</strong> : chevauchement entre étapes</span>
           </div>
           <div style="display:flex; gap:6px;">
@@ -657,7 +657,6 @@
   let draftSteps = [];
   let draggedDraftIdx = null;
   let expandedGanttProjects = new Set();
-  let hasInitializedGanttExpand = false;
   let currentDate = new Date();
   let ganttScale = "month";
   let isSyncing = false;
@@ -690,10 +689,6 @@
       steps: Array.isArray(p.steps) ? p.steps.map(s => normalizeStep(s, p.start, p.end)) : []
     }));
 
-    if (!hasInitializedGanttExpand && projects.length > 0) {
-      projects.forEach(p => expandedGanttProjects.add(String(p.id)));
-      hasInitializedGanttExpand = true;
-    }
     syncOwnerFilterOptions();
     renderAll();
   }
@@ -812,6 +807,7 @@
     if (unsubscribeTemplates) { unsubscribeTemplates(); unsubscribeTemplates = null; }
 
     if (user) {
+      expandedGanttProjects.clear();
       document.getElementById("authScreen").style.display = "none";
       document.getElementById("appShell").style.display = "flex";
       updateSyncBadge();
@@ -850,7 +846,6 @@
       sharedProjects = [];
       projects = [];
       templates = [];
-      hasInitializedGanttExpand = false;
       expandedGanttProjects.clear();
       document.getElementById("appShell").style.display = "none";
       document.getElementById("authScreen").style.display = "grid";
@@ -940,22 +935,55 @@
     return "";
   }
 
+  function stepsOverlap(aRaw, bRaw) {
+    const a = normalizeStep(aRaw);
+    const b = normalizeStep(bRaw);
+    if (!a.start || !a.end || !b.start || !b.end) return false;
+    return a.start <= b.end && b.start <= a.end;
+  }
+
   function getOverlappingStepIndices(steps) {
     const overlapping = new Set();
     const list = Array.isArray(steps) ? steps : [];
     for (let i = 0; i < list.length; i++) {
-      const a = normalizeStep(list[i]);
-      if (!a.start || !a.end) continue;
       for (let j = i + 1; j < list.length; j++) {
-        const b = normalizeStep(list[j]);
-        if (!b.start || !b.end) continue;
-        if (a.start <= b.end && b.start <= a.end) {
+        if (stepsOverlap(list[i], list[j])) {
           overlapping.add(i);
           overlapping.add(j);
         }
       }
     }
     return overlapping;
+  }
+
+  /**
+   * Regroupe les étapes d'un projet en lignes (lanes) :
+   * des étapes qui ne se chevauchent pas sont placées sur la même ligne.
+   */
+  function packStepsIntoLanes(steps, fallbackStart = "", fallbackEnd = "") {
+    const lanes = []; // chaque lane contient { items: [{ step, idx, st }] }
+    const list = Array.isArray(steps) ? steps : [];
+
+    list.forEach((rawStep, idx) => {
+      const st = normalizeStep(rawStep, fallbackStart, fallbackEnd);
+      const entry = { step: rawStep, idx, st };
+      let placed = false;
+
+      for (const lane of lanes) {
+        const hasConflict = lane.items.some(existing => stepsOverlap(existing.st, st));
+        if (!hasConflict) {
+          lane.items.push(entry);
+          placed = true;
+          break;
+        }
+      }
+
+      if (!placed) {
+        lanes.push({ items: [entry] });
+      }
+    });
+
+    return lanes;
   }
 
   function canEditProject(p) {
@@ -1219,7 +1247,6 @@
       steps: (p.steps || []).map(s => ({ ...normalizeStep(s, p.start, p.end), done: false })),
       history: addHistoryEntry({}, `Dupliqué depuis "${p.name}"`)
     };
-    expandedGanttProjects.add(String(newId));
     await persistProject(cloned, currentUser.uid);
   };
 
@@ -1553,10 +1580,10 @@
     const rangeEndIso = toIso(days[totalDays - 1]);
     const todayStr = toIso(new Date());
     const minCellPx = ganttScale === "month" ? 24 : (ganttScale === "weeks" ? 18 : 12);
-    const colTemplate = `250px repeat(${totalDays}, minmax(${minCellPx}px, 1fr))`;
+    const colTemplate = `270px repeat(${totalDays}, minmax(${minCellPx}px, 1fr))`;
     const dayLetters = ['D', 'L', 'M', 'M', 'J', 'V', 'S'];
 
-    let headerCells = `<div class="gantt-proj-col">Projet & Étapes détaillées</div>`;
+    let headerCells = `<div class="gantt-proj-col">Projet & Étapes regroupées</div>`;
     for (const dt of days) {
       const iso = toIso(dt);
       headerCells += `<div class="gantt-day-cell ${dt.getDay() === 0 || dt.getDay() === 6 ? 'weekend' : ''} ${iso === todayStr ? 'today-col' : ''}"><span>${dayLetters[dt.getDay()]}</span><strong>${dt.getDate()}</strong></div>`;
@@ -1609,38 +1636,59 @@
           <div class="gantt-timeline-track" style="grid-column:2 / span ${totalDays}; grid-template-columns:repeat(${totalDays}, minmax(${minCellPx}px, 1fr));">${bgCells}${projBarHtml}</div>
         </div>`;
 
-      const stepRows = isExpanded ? steps.map((s, idx) => {
-        const st = normalizeStep(s, p.start, p.end);
-        const isOv = overlaps.has(idx);
-        const sLate = isStepLate(s, p.start, p.end, todayStr);
-        const stepColor = st.done ? '#10b981' : (sLate ? '#dc2626' : (isOv ? '#ea580c' : theme.main));
-        const stepBg = st.done ? '#d1fae5' : (sLate ? '#fee2e2' : (isOv ? '#ffedd5' : '#f1f5f9'));
-        const stepText = st.done ? '#065f46' : (sLate ? '#991b1b' : (isOv ? '#9a3412' : '#1e293b'));
-        const sBar = buildBarHtml(
-          st.start, st.end, rangeStartIso, rangeEndIso, days, totalDays,
-          st.done ? 100 : 35,
-          stepColor, stepBg, stepText,
-          `${st.done ? '✓ ' : (sLate ? '⏰ ' : (isOv ? '🔀 ' : ''))}${escapeHtml(st.text)}`,
-          st.owner ? escapeHtml(st.owner) : '',
-          `step-bar ${isOv ? 'overlap-bar' : ''}`,
-          `toggleStep(${p.id}, ${idx})`
-        );
+      let stepRows = '';
+      if (isExpanded && steps.length) {
+        const lanes = packStepsIntoLanes(steps, p.start, p.end);
 
-        return `
-          <div class="gantt-row step-subrow" style="grid-template-columns:${colTemplate};">
-            <div class="gantt-row-label" onclick="toggleStep(${p.id}, ${idx})" title="Cliquer pour valider / rouvrir l'étape">
-              <div class="gantt-row-title">
-                <span>${st.done ? '☑' : (sLate ? '⏰' : '☐')}</span>
-                <span style="${st.done ? 'text-decoration:line-through; opacity:0.75;' : (sLate ? 'color:#b91c1c; font-weight:700;' : '')}">${escapeHtml(st.text)}</span>
+        stepRows = lanes.map((lane, laneIdx) => {
+          const laneBarsHtml = lane.items.map(({ step: s, idx, st }) => {
+            const isOv = overlaps.has(idx);
+            const sLate = isStepLate(s, p.start, p.end, todayStr);
+            const stepColor = st.done ? '#10b981' : (sLate ? '#dc2626' : (isOv ? '#ea580c' : theme.main));
+            const stepBg = st.done ? '#d1fae5' : (sLate ? '#fee2e2' : (isOv ? '#ffedd5' : '#f1f5f9'));
+            const stepText = st.done ? '#065f46' : (sLate ? '#991b1b' : (isOv ? '#9a3412' : '#1e293b'));
+
+            return buildBarHtml(
+              st.start, st.end, rangeStartIso, rangeEndIso, days, totalDays,
+              st.done ? 100 : 35,
+              stepColor, stepBg, stepText,
+              `${st.done ? '✓ ' : (sLate ? '⏰ ' : (isOv ? '🔀 ' : ''))}${escapeHtml(st.text)}`,
+              st.owner ? escapeHtml(st.owner) : '',
+              `step-bar ${isOv ? 'overlap-bar' : ''}`,
+              `toggleStep(${p.id}, ${idx})`
+            );
+          }).join('');
+
+          const laneTitles = lane.items.map(({ st, idx }) => {
+            const sLate = isStepLate(st, p.start, p.end, todayStr);
+            const mark = st.done ? '☑' : (sLate ? '⏰' : '☐');
+            const style = st.done
+              ? 'text-decoration:line-through; opacity:0.75;'
+              : (sLate ? 'color:#b91c1c; font-weight:700;' : '');
+            return `<span onclick="toggleStep(${p.id}, ${idx})" style="cursor:pointer; ${style}" title="Cliquer pour valider / rouvrir : ${escapeHtml(st.text)}">${mark} ${escapeHtml(st.text)}</span>`;
+          }).join(' <span style="color:#94a3b8;">·</span> ');
+
+          const laneSubMeta = lane.items.map(({ st }) => {
+            const dates = st.start ? `${formatFr(st.start)}→${formatFr(st.end)}` : '';
+            const who = st.owner ? ` (${escapeHtml(st.owner)})` : '';
+            return `${escapeHtml(st.text)}: ${dates}${who}`;
+          }).join(' | ');
+
+          return `
+            <div class="gantt-row step-subrow" style="grid-template-columns:${colTemplate};">
+              <div class="gantt-row-label">
+                <div class="gantt-row-title" style="flex-wrap:wrap; row-gap:2px;">
+                  ${laneTitles}
+                </div>
+                <div class="gantt-row-meta" title="${escapeHtml(laneSubMeta)}">
+                  <span style="white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${lane.items.length > 1 ? `Ligne ${laneIdx + 1} (${lane.items.length} étapes)` : (lane.items[0].st.start ? `${formatFr(lane.items[0].st.start)} → ${formatFr(lane.items[0].st.end)}` : 'Dates non définies')}</span>
+                  ${lane.items.length === 1 && lane.items[0].st.owner ? `<span>👤 ${escapeHtml(lane.items[0].st.owner)}</span>` : ''}
+                </div>
               </div>
-              <div class="gantt-row-meta">
-                <span>${st.start ? `${formatFr(st.start)} → ${formatFr(st.end)}` : 'Dates non définies'}</span>
-                ${st.owner ? `<span>👤 ${escapeHtml(st.owner)}</span>` : ''}
-              </div>
-            </div>
-            <div class="gantt-timeline-track" style="grid-column:2 / span ${totalDays}; grid-template-columns:repeat(${totalDays}, minmax(${minCellPx}px, 1fr));">${makeBgCells()}${sBar}</div>
-          </div>`;
-      }).join('') : '';
+              <div class="gantt-timeline-track" style="grid-column:2 / span ${totalDays}; grid-template-columns:repeat(${totalDays}, minmax(${minCellPx}px, 1fr));">${makeBgCells()}${laneBarsHtml}</div>
+            </div>`;
+        }).join('');
+      }
 
       return parentRow + stepRows;
     }).join('');
