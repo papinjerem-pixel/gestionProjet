@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>HarkPilot — Gestion de Projet, Calendrier, Kanban & Frise Gantt</title>
+  <title>HarkPilot — Gestion de Projet, Tableau de Bord, Kanban & Frise Gantt</title>
   <style>
     :root {
       --bg: #f1f5f9;
@@ -90,6 +90,26 @@
     .btn-danger { background: #fee2e2; color: #b91c1c; }
     .btn-danger:hover { background: #fecaca; }
     .btn-xs { padding: 3px 7px; font-size: 0.74rem; border-radius: 6px; }
+
+    /* Menu déroulant Import / Export / PDF / CSV */
+    .io-dropdown { position: relative; display: inline-block; }
+    .io-menu {
+      position: absolute; right: 0; top: calc(100% + 6px);
+      min-width: 205px; background: #ffffff; color: var(--text);
+      border: 1px solid var(--border); border-radius: 10px;
+      box-shadow: 0 14px 32px rgba(15, 23, 42, 0.24);
+      padding: 6px; display: none; flex-direction: column; gap: 2px;
+      z-index: 120;
+    }
+    .io-dropdown.open .io-menu { display: flex; }
+    .io-menu-item {
+      width: 100%; background: transparent; color: var(--text);
+      padding: 9px 12px; border-radius: 7px; font-size: 0.83rem; font-weight: 600;
+      display: flex; align-items: center; gap: 8px; justify-content: flex-start;
+      text-align: left; cursor: pointer;
+    }
+    .io-menu-item:hover { background: var(--surface-alt); color: var(--primary); }
+    .io-menu-sep { height: 1px; background: var(--border); margin: 4px 6px; }
 
     /* Bandeau restauration */
     #undoBanner {
@@ -229,43 +249,45 @@
     }
     .view-tab.active { background: #fff; color: var(--text); box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
 
-    /* Monthly Grid */
-    .cal-grid {
-      display: grid; grid-template-columns: repeat(7, 1fr);
-      border-top: 1px solid var(--border); border-left: 1px solid var(--border);
+    /* TABLEAU DE BORD */
+    .dashboard-wrap { padding: 20px; display: flex; flex-direction: column; gap: 18px; }
+    .dash-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+    @media (max-width: 960px) { .dash-grid-2 { grid-template-columns: 1fr; } }
+    .dash-card {
+      background: var(--surface-alt); border: 1px solid var(--border);
+      border-radius: 10px; padding: 16px; display: flex; flex-direction: column; gap: 12px;
     }
-    .cal-day-name {
-      background: var(--surface-alt); padding: 10px 6px; text-align: center;
-      font-size: 0.78rem; font-weight: 700; color: var(--text-muted);
-      border-right: 1px solid var(--border); border-bottom: 1px solid var(--border);
-    }
-    .cal-cell {
-      min-height: 112px; padding: 6px; border-right: 1px solid var(--border);
-      border-bottom: 1px solid var(--border); background: #fff;
-      display: flex; flex-direction: column; gap: 4px;
-    }
-    .cal-cell.other-month { background: #f8fafc; opacity: 0.55; }
-    .cal-cell.today { background: #eff6ff; }
-    .cal-date-num {
-      font-size: 0.8rem; font-weight: 700; color: #475569;
+    .dash-card-title {
+      font-size: 0.9rem; font-weight: 700; color: var(--text);
       display: flex; justify-content: space-between; align-items: center;
+      padding-bottom: 8px; border-bottom: 1px solid var(--border);
     }
-    .today .cal-date-num span {
-      background: var(--primary); color: #fff; width: 22px; height: 22px;
-      border-radius: 50%; display: grid; place-items: center;
-    }
+    .dash-sub { font-size: 0.74rem; color: var(--text-muted); font-weight: 600; }
 
-    .cal-event {
-      font-size: 0.74rem; font-weight: 600; padding: 4px 7px; border-radius: 5px;
-      cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-      border-left: 3px solid transparent; transition: transform 0.1s;
+    .prio-row { display: flex; flex-direction: column; gap: 4px; }
+    .prio-row-head { display: flex; justify-content: space-between; font-size: 0.8rem; font-weight: 600; }
+    .prio-track { height: 8px; background: #e2e8f0; border-radius: 99px; overflow: hidden; }
+    .prio-fill { height: 100%; border-radius: 99px; transition: width 0.25s ease; }
+
+    .dash-list { display: flex; flex-direction: column; gap: 8px; max-height: 290px; overflow-y: auto; }
+    .dash-item {
+      background: #fff; border: 1px solid var(--border); border-radius: 8px;
+      padding: 9px 12px; display: flex; justify-content: space-between; align-items: center; gap: 10px;
+      font-size: 0.81rem; cursor: pointer; transition: border-color 0.12s, transform 0.12s;
     }
-    .cal-event:hover { transform: scale(1.02); }
-    .cal-event.late { outline: 1px solid #ef4444; }
-    .imp-Critique { background: var(--critique-bg); color: #991b1b; border-left-color: var(--critique); }
-    .imp-Haute { background: var(--haute-bg); color: #92400e; border-left-color: var(--haute); }
-    .imp-Normale { background: var(--normale-bg); color: #1e40af; border-left-color: var(--normale); }
-    .imp-Basse { background: var(--basse-bg); color: #065f46; border-left-color: var(--basse); }
+    .dash-item:hover { border-color: var(--primary); transform: translateY(-1px); }
+    .dash-item.late-step { border-color: #fca5a5; background: #fffafa; }
+    .dash-item-main { min-width: 0; flex: 1; }
+    .dash-item-title { font-weight: 700; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .dash-item-meta { font-size: 0.72rem; color: var(--text-muted); margin-top: 2px; }
+    .dash-pill {
+      font-size: 0.7rem; font-weight: 700; padding: 3px 8px; border-radius: 99px;
+      white-space: nowrap; flex-shrink: 0;
+    }
+    .dash-pill.danger { background: #fee2e2; color: #b91c1c; }
+    .dash-pill.warn { background: #fef3c7; color: #b45309; }
+    .dash-pill.ok { background: #dcfce7; color: #166534; }
+    .dash-pill.info { background: #dbeafe; color: #1d4ed8; }
 
     /* GANTT TIMELINE VIEW */
     .gantt-toolbar {
@@ -336,6 +358,11 @@
       display: flex; align-items: center; justify-content: space-between; gap: 6px;
       font-size: 0.72rem; font-weight: 700; white-space: nowrap; overflow: hidden;
     }
+
+    .imp-Critique { background: var(--critique-bg); color: #991b1b; border-left-color: var(--critique); }
+    .imp-Haute { background: var(--haute-bg); color: #92400e; border-left-color: var(--haute); }
+    .imp-Normale { background: var(--normale-bg); color: #1e40af; border-left-color: var(--normale); }
+    .imp-Basse { background: var(--basse-bg); color: #065f46; border-left-color: var(--basse); }
 
     /* KANBAN VIEW */
     .kanban-board {
@@ -423,7 +450,7 @@
     /* Impression PDF */
     @media print {
       body { background: #fff; }
-      #authScreen, #undoBanner, #ganttStepTooltip, .header-actions, .panel:first-child, .filter-bar, .view-tabs, .cal-controls, .modal-backdrop {
+      #authScreen, #undoBanner, #ganttStepTooltip, .io-dropdown, .header-actions, .panel:first-child, .filter-bar, .view-tabs, .cal-controls, .modal-backdrop {
         display: none !important;
       }
       header { background: #fff; color: #0f172a; box-shadow: none; border-bottom: 2px solid #0f172a; padding: 10px 0; }
@@ -490,12 +517,20 @@
       </div>
     </div>
     <div class="header-actions">
-      <label class="btn-ghost" style="margin:0; cursor:pointer;">
-        ⬆ Import JSON <input type="file" accept=".json" onchange="importData(event)" hidden />
-      </label>
-      <button class="btn-ghost" onclick="exportData()">⬇ Export JSON</button>
-      <button class="btn-ghost" onclick="exportCsv()">📊 Export CSV</button>
-      <button class="btn-ghost" onclick="window.print()">🖨️ PDF</button>
+      <div class="io-dropdown" id="ioDropdown">
+        <button type="button" class="btn-ghost" onclick="toggleIoDropdown(event)" aria-expanded="false">
+          📦 Import / Export ▾
+        </button>
+        <div class="io-menu" role="menu">
+          <label class="io-menu-item" style="margin:0;">
+            ⬆ Import JSON <input type="file" accept=".json" onchange="importData(event); closeIoDropdown();" hidden />
+          </label>
+          <div class="io-menu-sep"></div>
+          <button type="button" class="io-menu-item" onclick="exportData(); closeIoDropdown();">⬇ Export JSON</button>
+          <button type="button" class="io-menu-item" onclick="exportCsv(); closeIoDropdown();">📊 Export CSV</button>
+          <button type="button" class="io-menu-item" onclick="closeIoDropdown(); window.print();">🖨️ Imprimer / PDF</button>
+        </div>
+      </div>
       <button class="btn-ghost" onclick="openProfileModal()">👤 Profil</button>
       <button class="btn-ghost" onclick="logoutUser()">Déconnexion</button>
     </div>
@@ -595,12 +630,12 @@
     <section class="panel">
       <div class="panel-header">
         <div class="view-tabs">
-          <button class="view-tab active" id="tabCal" onclick="switchView('calendar')">📅 Calendrier</button>
+          <button class="view-tab active" id="tabDash" onclick="switchView('dashboard')">📊 Tableau de bord</button>
           <button class="view-tab" id="tabGantt" onclick="switchView('gantt')">📏 Frise Gantt</button>
           <button class="view-tab" id="tabKanban" onclick="switchView('kanban')">📌 Kanban</button>
-          <button class="view-tab" id="tabList" onclick="switchView('list')">📊 Avancement & Étapes</button>
+          <button class="view-tab" id="tabList" onclick="switchView('list')">📋 Avancement & Étapes</button>
         </div>
-        <div class="cal-controls" id="calNav">
+        <div class="cal-controls" id="calNav" style="visibility:hidden;">
           <select id="ganttScale" onchange="changeGanttScale(this.value)" style="width:auto; padding:6px 9px; font-size:0.8rem; font-weight:600;">
             <option value="month" selected>Vue Mois</option>
             <option value="weeks">Vue 8 Semaines</option>
@@ -642,7 +677,7 @@
         <button type="button" class="btn-outline" onclick="resetFilters()">Réinitialiser</button>
       </div>
 
-      <div id="calendarView"><div class="cal-grid" id="calendarGrid"></div></div>
+      <div id="dashboardView"><div class="dashboard-wrap" id="dashboardContent"></div></div>
       <div id="ganttView" style="display:none;">
         <div class="gantt-toolbar">
           <div class="gantt-legend">
@@ -732,6 +767,35 @@
   let isSyncing = false;
   let lastDeleted = null;
   let undoTimer = null;
+
+  /* Menu déroulant Import / Export / PDF / CSV */
+  window.toggleIoDropdown = function(event) {
+    if (event) event.stopPropagation();
+    const dd = document.getElementById("ioDropdown");
+    if (!dd) return;
+    const isOpen = dd.classList.toggle("open");
+    const btn = dd.querySelector("button");
+    if (btn) btn.setAttribute("aria-expanded", String(isOpen));
+  };
+
+  window.closeIoDropdown = function() {
+    const dd = document.getElementById("ioDropdown");
+    if (!dd) return;
+    dd.classList.remove("open");
+    const btn = dd.querySelector("button");
+    if (btn) btn.setAttribute("aria-expanded", "false");
+  };
+
+  document.addEventListener("click", (event) => {
+    const dd = document.getElementById("ioDropdown");
+    if (dd && dd.classList.contains("open") && !dd.contains(event.target)) {
+      closeIoDropdown();
+    }
+  });
+
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") closeIoDropdown();
+  });
 
   function normalizeStep(s, fallbackStart = "", fallbackEnd = "") {
     const start = s.start || s.due || fallbackStart || "";
@@ -917,7 +981,8 @@
       projects = [];
       templates = [];
       expandedGanttProjects.clear();
-      hideGanttTooltip();
+      hideGanttStepTooltip();
+      closeIoDropdown();
       document.getElementById("appShell").style.display = "none";
       document.getElementById("authScreen").style.display = "grid";
     }
@@ -1685,7 +1750,7 @@
   window.changeGanttScale = function(scale) {
     hideGanttStepTooltip();
     ganttScale = scale;
-    renderMonthViews();
+    renderGantt();
   };
 
   window.changeMonth = function(delta) {
@@ -1697,27 +1762,187 @@
     } else {
       currentDate.setMonth(currentDate.getMonth() + delta);
     }
-    renderMonthViews();
+    renderGantt();
   };
 
   window.goToday = function() {
     hideGanttStepTooltip();
     currentDate = new Date();
-    renderMonthViews();
+    renderGantt();
   };
 
   window.switchView = function(view) {
     if (view !== 'gantt') hideGanttStepTooltip();
-    document.getElementById('tabCal').classList.toggle('active', view === 'calendar');
+    document.getElementById('tabDash').classList.toggle('active', view === 'dashboard');
     document.getElementById('tabGantt').classList.toggle('active', view === 'gantt');
     document.getElementById('tabKanban').classList.toggle('active', view === 'kanban');
     document.getElementById('tabList').classList.toggle('active', view === 'list');
-    document.getElementById('calendarView').style.display = view === 'calendar' ? 'block' : 'none';
+    document.getElementById('dashboardView').style.display = view === 'dashboard' ? 'block' : 'none';
     document.getElementById('ganttView').style.display = view === 'gantt' ? 'block' : 'none';
     document.getElementById('kanbanView').style.display = view === 'kanban' ? 'block' : 'none';
     document.getElementById('listView').style.display = view === 'list' ? 'block' : 'none';
-    document.getElementById('calNav').style.visibility = (view === 'calendar' || view === 'gantt') ? 'visible' : 'hidden';
+    document.getElementById('calNav').style.visibility = view === 'gantt' ? 'visible' : 'hidden';
+    if (view === 'gantt') renderGantt();
   };
+
+  function renderDashboard() {
+    const visibleProjects = getFilteredProjects();
+    const container = document.getElementById("dashboardContent");
+    if (!container) return;
+
+    const today = new Date();
+    const todayStr = toIso(today);
+    const soonDate = new Date(today);
+    soonDate.setDate(today.getDate() + 7);
+    const soonStr = toIso(soonDate);
+
+    const prios = ["Critique", "Haute", "Normale", "Basse"];
+    const totalVis = visibleProjects.length || 1;
+    const prioHtml = prios.map(pr => {
+      const list = visibleProjects.filter(p => p.importance === pr);
+      const pct = Math.round((list.length / totalVis) * 100);
+      const color = getImpTheme(pr).main;
+      return `
+        <div class="prio-row">
+          <div class="prio-row-head">
+            <span style="color:${color};">● ${pr}</span>
+            <span>${list.length} projet(s) (${pct}%)</span>
+          </div>
+          <div class="prio-track">
+            <div class="prio-fill" style="width:${pct}%; background:${color};"></div>
+          </div>
+        </div>`;
+    }).join("");
+
+    const ownerStats = new Map();
+    for (const p of visibleProjects) {
+      for (const s of (p.steps || [])) {
+        const st = normalizeStep(s, p.start, p.end);
+        const key = st.owner ? st.owner.toLowerCase() : "__none__";
+        const label = st.owner || "Sans responsable";
+        if (!ownerStats.has(key)) {
+          ownerStats.set(key, { label, total: 0, done: 0, late: 0 });
+        }
+        const entry = ownerStats.get(key);
+        entry.total += 1;
+        if (st.done) entry.done += 1;
+        else if (isStepLate(st, p.start, p.end, todayStr)) entry.late += 1;
+      }
+    }
+
+    const sortedOwners = Array.from(ownerStats.values()).sort((a, b) => {
+      if (b.late !== a.late) return b.late - a.late;
+      return b.total - a.total;
+    });
+
+    const ownersHtml = sortedOwners.length
+      ? sortedOwners.map(o => {
+          const pct = o.total ? Math.round((o.done / o.total) * 100) : 0;
+          return `
+            <div class="dash-item" onclick="document.getElementById('filterOwner').value='${o.label === 'Sans responsable' ? '__none__' : escapeHtml(o.label)}'; renderAll();">
+              <div class="dash-item-main">
+                <div class="dash-item-title">👤 ${escapeHtml(o.label)}</div>
+                <div class="dash-item-meta">${o.done}/${o.total} étape(s) validée(s) · ${pct}%</div>
+              </div>
+              <span class="dash-pill ${o.late > 0 ? 'danger' : (pct === 100 ? 'ok' : 'info')}">
+                ${o.late > 0 ? `⏰ ${o.late} en retard` : `${pct}%`}
+              </span>
+            </div>`;
+        }).join("")
+      : `<div style="font-size:0.8rem; color:var(--text-muted); padding:10px 0;">Aucune étape assignée sur le périmètre filtré.</div>`;
+
+    const urgentSteps = [];
+    for (const p of visibleProjects) {
+      (p.steps || []).forEach((s, idx) => {
+        const st = normalizeStep(s, p.start, p.end);
+        if (st.done) return;
+        const deadline = st.end || st.due || "";
+        if (!deadline) return;
+        if (deadline < todayStr) {
+          urgentSteps.push({ p, idx, st, deadline, kind: "late" });
+        } else if (deadline <= soonStr) {
+          urgentSteps.push({ p, idx, st, deadline, kind: "soon" });
+        }
+      });
+    }
+    urgentSteps.sort((a, b) => a.deadline.localeCompare(b.deadline));
+
+    const urgentHtml = urgentSteps.length
+      ? urgentSteps.slice(0, 10).map(item => `
+          <div class="dash-item ${item.kind === 'late' ? 'late-step' : ''}" onclick="openProjectModal(${item.p.id})">
+            <div class="dash-item-main">
+              <div class="dash-item-title">${escapeHtml(item.st.text)}</div>
+              <div class="dash-item-meta">${escapeHtml(item.p.name)}${item.st.owner ? ` · 👤 ${escapeHtml(item.st.owner)}` : ''}</div>
+            </div>
+            <span class="dash-pill ${item.kind === 'late' ? 'danger' : 'warn'}">
+              ${item.kind === 'late' ? 'Retard' : 'Proche'} · ${formatFr(item.deadline)}
+            </span>
+          </div>`).join("")
+      : `<div style="font-size:0.8rem; color:var(--text-muted); padding:10px 0;">Aucune étape en retard ou prévue sous 7 jours.</div>`;
+
+    const projHealth = [...visibleProjects].sort((a, b) => {
+      const lateDiff = Number(isProjectLate(b) || hasLateSteps(b)) - Number(isProjectLate(a) || hasLateSteps(a));
+      if (lateDiff !== 0) return lateDiff;
+      return getProgress(a) - getProgress(b);
+    });
+
+    const healthHtml = projHealth.length
+      ? projHealth.map(p => {
+          const prog = getProgress(p);
+          const late = isProjectLate(p);
+          const sLateCount = countLateStepsInProject(p, todayStr);
+          const color = getImpTheme(p.importance).main;
+          return `
+            <div class="dash-item ${late ? 'late-step' : ''}" onclick="openProjectModal(${p.id})">
+              <div class="dash-item-main">
+                <div class="dash-item-title">${escapeHtml(p.name)}</div>
+                <div class="dash-item-meta">📅 ${formatFr(p.start)} → ${formatFr(p.end)} · ${(p.steps || []).filter(s => s.done).length}/${(p.steps || []).length} étapes</div>
+              </div>
+              <div style="display:flex; align-items:center; gap:6px; flex-shrink:0;">
+                ${sLateCount > 0 ? `<span class="dash-pill warn">⚠️ ${sLateCount}</span>` : ''}
+                <span class="dash-pill ${prog === 100 ? 'ok' : (late ? 'danger' : 'info')}" style="${prog < 100 && !late ? `background:${color}20; color:${color};` : ''}">${prog}%</span>
+              </div>
+            </div>`;
+        }).join("")
+      : `<div style="font-size:0.8rem; color:var(--text-muted); padding:10px 0;">Aucun projet à afficher.</div>`;
+
+    container.innerHTML = `
+      <div class="dash-grid-2">
+        <div class="dash-card">
+          <div class="dash-card-title">
+            <span>🎯 Répartition par priorité</span>
+            <span class="dash-sub">${visibleProjects.length} projet(s)</span>
+          </div>
+          ${prioHtml}
+        </div>
+
+        <div class="dash-card">
+          <div class="dash-card-title">
+            <span>👥 Charge par responsable</span>
+            <span class="dash-sub">${sortedOwners.length} groupe(s)</span>
+          </div>
+          <div class="dash-list">${ownersHtml}</div>
+        </div>
+      </div>
+
+      <div class="dash-grid-2">
+        <div class="dash-card">
+          <div class="dash-card-title">
+            <span>🚨 Étapes en retard ou sous 7 jours</span>
+            <span class="dash-sub">${urgentSteps.length} étape(s)</span>
+          </div>
+          <div class="dash-list">${urgentHtml}</div>
+        </div>
+
+        <div class="dash-card">
+          <div class="dash-card-title">
+            <span>📌 Avancement & points de vigilance</span>
+            <span class="dash-sub">Cliquer pour ouvrir</span>
+          </div>
+          <div class="dash-list">${healthHtml}</div>
+        </div>
+      </div>`;
+  }
 
   function getGanttRange() {
     const year = currentDate.getFullYear();
@@ -1758,45 +1983,6 @@
     return { days, label };
   }
 
-  function renderMonthViews() {
-    const range = getGanttRange();
-    document.getElementById('monthLabel').textContent =
-      ganttScale === "month"
-        ? new Intl.DateTimeFormat('fr-FR', { month: 'long', year: 'numeric' }).format(currentDate)
-        : range.label;
-    renderCalendar();
-    renderGantt(range);
-  }
-
-  function renderCalendar() {
-    const visibleProjects = getFilteredProjects();
-    const grid = document.getElementById('calendarGrid');
-    const year = currentDate.getFullYear(), month = currentDate.getMonth();
-    const days = ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim'];
-    let html = days.map(d => `<div class="cal-day-name">${d}</div>`).join('');
-    const firstDay = new Date(year, month, 1);
-    const startOffset = (firstDay.getDay() + 6) % 7;
-    const startDate = new Date(year, month, 1 - startOffset);
-    const todayStr = toIso(new Date());
-
-    for (let i = 0; i < 42; i++) {
-      const cellDate = new Date(startDate);
-      cellDate.setDate(startDate.getDate() + i);
-      const iso = toIso(cellDate);
-      const dayProjects = visibleProjects.filter(p => iso >= p.start && iso <= p.end);
-      html += `
-        <div class="cal-cell ${cellDate.getMonth() !== month ? 'other-month' : ''} ${iso === todayStr ? 'today' : ''}">
-          <div class="cal-date-num"><span>${cellDate.getDate()}</span></div>
-          ${dayProjects.map(p => {
-            const prog = getProgress(p);
-            const late = isProjectLate(p);
-            return `<div class="cal-event imp-${p.importance} ${late ? 'late' : ''}" onclick="openProjectModal(${p.id})">${late ? '⏰ ' : (prog === 100 ? '✅ ' : '')}${escapeHtml(p.name)} (${prog}%)</div>`;
-          }).join('')}
-        </div>`;
-    }
-    grid.innerHTML = html;
-  }
-
   function buildBarHtml(startIso, endIso, rangeStartIso, rangeEndIso, days, totalDays, fillPct, colorMain, colorLight, colorText, labelLeft, labelRight, extraClass, onClickAttr, hoverAttrs = '') {
     if (!startIso || !endIso || endIso < rangeStartIso || startIso > rangeEndIso) return '';
     const clampedStart = startIso < rangeStartIso ? rangeStartIso : startIso;
@@ -1819,6 +2005,11 @@
   function renderGantt(range = getGanttRange()) {
     const visibleProjects = getFilteredProjects();
     const container = document.getElementById('ganttContainer');
+    document.getElementById('monthLabel').textContent =
+      ganttScale === "month"
+        ? new Intl.DateTimeFormat('fr-FR', { month: 'long', year: 'numeric' }).format(currentDate)
+        : range.label;
+
     const days = range.days;
     const totalDays = days.length;
     const rangeStartIso = toIso(days[0]);
@@ -2337,7 +2528,7 @@
   function toIso(dt) { return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`; }
   function formatFr(iso) { if (!iso) return ""; const [y, m, d] = iso.split('-'); return `${d}/${m}/${y}`; }
   function escapeHtml(str) { return String(str || '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m])); }
-  function renderAll() { renderKPIs(); renderMonthViews(); renderKanban(); renderProjectList(); }
+  function renderAll() { renderKPIs(); renderDashboard(); renderGantt(); renderKanban(); renderProjectList(); }
   window.renderAll = renderAll;
 
   document.getElementById("filterSearch")?.addEventListener("input", renderAll);
