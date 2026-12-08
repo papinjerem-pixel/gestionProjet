@@ -160,21 +160,24 @@
 
     .step-builder { display: flex; flex-direction: column; gap: 8px; margin-bottom: 8px; }
     .step-dates-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-    .step-meta-row { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
+    .step-meta-row { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: center; }
+    .step-btn-group { display: flex; gap: 6px; align-items: center; }
     .mini-lbl { font-size: 0.7rem; color: var(--text-muted); margin-bottom: 2px; }
 
-    .steps-draft { display: flex; flex-direction: column; gap: 6px; max-height: 210px; overflow-y: auto; }
+    .steps-draft { display: flex; flex-direction: column; gap: 6px; max-height: 230px; overflow-y: auto; }
     .step-chip {
       display: flex; justify-content: space-between; align-items: center; gap: 8px;
       background: var(--surface-alt); border: 1px solid var(--border);
       padding: 7px 10px; border-radius: 6px; font-size: 0.82rem;
     }
+    .step-chip.editing { border-color: var(--primary); background: #eff6ff; }
     .step-chip.dragging { opacity: 0.45; border-style: dashed; }
     .step-chip.warn-date { border-color: #f59e0b; background: #fffbeb; }
     .step-chip-sub { font-size: 0.72rem; color: var(--text-muted); margin-top: 2px; }
     .step-warn-txt { font-size: 0.72rem; color: #b45309; font-weight: 700; margin-top: 2px; }
-    .step-actions { display: flex; align-items: center; gap: 2px; }
+    .step-actions { display: flex; align-items: center; gap: 2px; flex-shrink: 0; }
     .step-actions button { padding: 2px 6px; background: transparent; color: #475569; font-size: 0.85rem; }
+    .step-actions button.edit-step-btn { color: var(--primary); }
     .step-actions button.del-btn { color: #ef4444; font-size: 1rem; }
 
     /* Navigation & Tabs */
@@ -342,6 +345,22 @@
     .check-item.warn-date { border-color: #f59e0b; background: #fffbeb; }
     .step-tag { font-size: 0.72rem; color: var(--text-muted); text-decoration: none; }
     .step-warn-badge { font-size: 0.7rem; color: #b45309; font-weight: 700; text-decoration: none; }
+
+    /* Édition d'étape dans la modale */
+    .modal-steps-list { display: flex; flex-direction: column; gap: 8px; margin: 14px 0 18px; }
+    .modal-step-row {
+      border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px;
+      background: var(--surface-alt);
+    }
+    .modal-step-row.done { background: #ecfdf5; border-color: #a7f3d0; }
+    .modal-step-row.warn-date { border-color: #f59e0b; background: #fffbeb; }
+    .modal-step-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .modal-step-toggle { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; font-size: 0.84rem; flex: 1; }
+    .modal-step-toggle.done span.step-main-label { text-decoration: line-through; color: #065f46; }
+    .modal-step-edit-box {
+      margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--border);
+      display: flex; flex-direction: column; gap: 8px; background: #fff; padding: 10px; border-radius: 6px;
+    }
 
     .history-box {
       margin-top: 12px; padding-top: 10px; border-top: 1px dashed var(--border);
@@ -514,7 +533,10 @@
               </div>
               <div class="step-meta-row">
                 <input type="text" id="stepOwner" placeholder="Responsable" />
-                <button type="button" class="btn-outline" onclick="addDraftStep()">+ Ajouter</button>
+                <div class="step-btn-group">
+                  <button type="button" class="btn-outline" id="btnSaveStep" onclick="addDraftStep()">+ Ajouter</button>
+                  <button type="button" class="btn-outline" id="btnCancelStepEdit" style="display:none;" onclick="cancelDraftStepEdit()">✕</button>
+                </div>
               </div>
             </div>
             <div class="steps-draft" id="stepsDraft"></div>
@@ -655,6 +677,8 @@
   let projects = [];
   let templates = [];
   let draftSteps = [];
+  let editingDraftStepIdx = null;
+  let modalEditingStep = null; // { projId, stepIdx }
   let draggedDraftIdx = null;
   let expandedGanttProjects = new Set();
   let currentDate = new Date();
@@ -885,6 +909,7 @@
     if (!tplId) return;
     const tpl = templates.find(t => t.id === tplId);
     if (!tpl) return;
+    editingDraftStepIdx = null;
     document.getElementById("editId").value = "";
     document.getElementById("pName").value = tpl.name;
     document.getElementById("pImportance").value = tpl.importance || "Normale";
@@ -893,6 +918,7 @@
     const pStart = document.getElementById("pStart").value;
     const pEnd = document.getElementById("pEnd").value;
     draftSteps = (tpl.steps || []).map(s => normalizeStep({ ...s, done: false }, pStart, pEnd));
+    syncStepEditorButton();
     renderDraftSteps();
   };
 
@@ -956,12 +982,8 @@
     return overlapping;
   }
 
-  /**
-   * Regroupe les étapes d'un projet en lignes (lanes) :
-   * des étapes qui ne se chevauchent pas sont placées sur la même ligne.
-   */
   function packStepsIntoLanes(steps, fallbackStart = "", fallbackEnd = "") {
-    const lanes = []; // chaque lane contient { items: [{ step, idx, st }] }
+    const lanes = [];
     const list = Array.isArray(steps) ? steps : [];
 
     list.forEach((rawStep, idx) => {
@@ -1099,6 +1121,7 @@
   }
 
   window.syncStepDefaultDates = function() {
+    if (editingDraftStepIdx !== null) return;
     const pStart = document.getElementById("pStart").value;
     const pEnd = document.getElementById("pEnd").value;
     const sStart = document.getElementById("stepStart");
@@ -1107,13 +1130,53 @@
     if (sEnd && !sEnd.value && pEnd) sEnd.value = pEnd;
   };
 
+  function syncStepEditorButton() {
+    const btnSave = document.getElementById("btnSaveStep");
+    const btnCancel = document.getElementById("btnCancelStepEdit");
+    if (!btnSave || !btnCancel) return;
+    if (editingDraftStepIdx !== null) {
+      btnSave.textContent = "✓ Valider";
+      btnSave.className = "btn-primary";
+      btnCancel.style.display = "inline-flex";
+    } else {
+      btnSave.textContent = "+ Ajouter";
+      btnSave.className = "btn-outline";
+      btnCancel.style.display = "none";
+    }
+  }
+
+  window.editDraftStep = function(idx) {
+    const s = draftSteps[idx];
+    if (!s) return;
+    const st = normalizeStep(s, document.getElementById("pStart").value, document.getElementById("pEnd").value);
+    editingDraftStepIdx = idx;
+    document.getElementById("stepInput").value = st.text;
+    document.getElementById("stepStart").value = st.start || "";
+    document.getElementById("stepEnd").value = st.end || "";
+    document.getElementById("stepOwner").value = st.owner || "";
+    syncStepEditorButton();
+    renderDraftSteps();
+    document.getElementById("stepInput").focus();
+  };
+
+  window.cancelDraftStepEdit = function() {
+    editingDraftStepIdx = null;
+    document.getElementById("stepInput").value = "";
+    document.getElementById("stepStart").value = "";
+    document.getElementById("stepEnd").value = "";
+    document.getElementById("stepOwner").value = "";
+    syncStepEditorButton();
+    syncStepDefaultDates();
+    renderDraftSteps();
+  };
+
   window.addDraftStep = function() {
     const input = document.getElementById('stepInput');
     const startInput = document.getElementById('stepStart');
     const endInput = document.getElementById('stepEnd');
     const ownerInput = document.getElementById('stepOwner');
     const val = input.value.trim();
-    if (!val) return;
+    if (!val) { alert("Saisis un intitulé pour l'étape."); return; }
 
     const stStart = startInput.value || document.getElementById('pStart').value || '';
     const stEnd = endInput.value || stStart || document.getElementById('pEnd').value || '';
@@ -1122,22 +1185,50 @@
       return;
     }
 
-    draftSteps.push({
-      text: val,
-      start: stStart,
-      end: stEnd,
-      due: stEnd,
-      owner: ownerInput.value.trim() || '',
-      done: false
-    });
+    if (editingDraftStepIdx !== null && draftSteps[editingDraftStepIdx]) {
+      const current = draftSteps[editingDraftStepIdx];
+      draftSteps[editingDraftStepIdx] = {
+        ...current,
+        text: val,
+        start: stStart,
+        end: stEnd,
+        due: stEnd,
+        owner: ownerInput.value.trim() || ''
+      };
+      editingDraftStepIdx = null;
+    } else {
+      draftSteps.push({
+        text: val,
+        start: stStart,
+        end: stEnd,
+        due: stEnd,
+        owner: ownerInput.value.trim() || '',
+        done: false
+      });
+    }
+
     input.value = '';
+    startInput.value = '';
+    endInput.value = '';
     ownerInput.value = '';
+    syncStepEditorButton();
     syncStepDefaultDates();
     renderDraftSteps();
   };
 
   window.removeDraftStep = function(idx) {
     draftSteps.splice(idx, 1);
+    if (editingDraftStepIdx === idx) {
+      editingDraftStepIdx = null;
+      document.getElementById("stepInput").value = "";
+      document.getElementById("stepStart").value = "";
+      document.getElementById("stepEnd").value = "";
+      document.getElementById("stepOwner").value = "";
+      syncStepEditorButton();
+      syncStepDefaultDates();
+    } else if (editingDraftStepIdx !== null && editingDraftStepIdx > idx) {
+      editingDraftStepIdx--;
+    }
     renderDraftSteps();
   };
 
@@ -1147,6 +1238,8 @@
     const temp = draftSteps[idx];
     draftSteps[idx] = draftSteps[target];
     draftSteps[target] = temp;
+    if (editingDraftStepIdx === idx) editingDraftStepIdx = target;
+    else if (editingDraftStepIdx === target) editingDraftStepIdx = idx;
     renderDraftSteps();
   };
 
@@ -1165,19 +1258,21 @@
     document.getElementById('stepsDraft').innerHTML = draftSteps.map((s, i) => {
       const issue = getStepDateIssue(s, projStart, projEnd);
       const isOverlap = overlaps.has(i);
+      const isEditing = editingDraftStepIdx === i;
       const dateStr = formatStepRange(s);
       const meta = [dateStr, s.owner ? `👤 ${escapeHtml(s.owner)}` : ''].filter(Boolean).join(' · ');
 
       return `
-        <div class="step-chip ${issue ? 'warn-date' : ''}" draggable="true"
+        <div class="step-chip ${isEditing ? 'editing' : ''} ${issue ? 'warn-date' : ''}" draggable="true"
              ondragstart="dragDraftStart(${i})" ondragover="event.preventDefault()" ondrop="dragDraftDrop(${i})">
           <div>
-            <div>⋮⋮ ${i + 1}. ${escapeHtml(s.text)}</div>
+            <div>⋮⋮ ${i + 1}. ${escapeHtml(s.text)} ${s.done ? '✓' : ''}</div>
             ${meta ? `<div class="step-chip-sub">${meta}</div>` : ''}
             ${isOverlap ? `<div class="step-chip-sub" style="color:#c2410c; font-weight:600;">🔀 Chevauchement avec une autre étape</div>` : ''}
             ${issue ? `<div class="step-warn-txt">⚠️ ${escapeHtml(issue)}</div>` : ''}
           </div>
           <div class="step-actions">
+            <button type="button" class="edit-step-btn" title="Modifier l'étape" onclick="editDraftStep(${i})">✏️</button>
             <button type="button" title="Monter" onclick="moveDraftStep(${i}, -1)">↑</button>
             <button type="button" title="Descendre" onclick="moveDraftStep(${i}, 1)">↓</button>
             <button type="button" class="del-btn" title="Supprimer" onclick="removeDraftStep(${i})">×</button>
@@ -1191,6 +1286,7 @@
     if (draggedDraftIdx === null || draggedDraftIdx === targetIdx) return;
     const item = draftSteps.splice(draggedDraftIdx, 1)[0];
     draftSteps.splice(targetIdx, 0, item);
+    if (editingDraftStepIdx === draggedDraftIdx) editingDraftStepIdx = targetIdx;
     draggedDraftIdx = null;
     renderDraftSteps();
   };
@@ -1227,7 +1323,6 @@
       history: addHistoryEntry(existing || {}, isEdit ? `Projet modifié (${name})` : `Projet créé (${name})`)
     };
 
-    expandedGanttProjects.add(String(id));
     await persistProject(payload, existing?._ownerUid || currentUser.uid);
     resetForm();
   };
@@ -1255,6 +1350,7 @@
     if (!p) return;
     if (!canEditProject(p)) { alert("Ce projet est partagé en lecture seule."); return; }
     closeModal();
+    editingDraftStepIdx = null;
     document.getElementById('editId').value = p.id;
     document.getElementById('pName').value = p.name;
     document.getElementById('pImportance').value = p.importance;
@@ -1262,6 +1358,11 @@
     document.getElementById('pEnd').value = p.end;
     document.getElementById('pDetails').value = p.details || '';
     draftSteps = (p.steps || []).map(s => normalizeStep(s, p.start, p.end));
+    document.getElementById("stepInput").value = "";
+    document.getElementById("stepStart").value = "";
+    document.getElementById("stepEnd").value = "";
+    document.getElementById("stepOwner").value = "";
+    syncStepEditorButton();
     syncStepDefaultDates();
     renderDraftSteps();
     document.getElementById('formTitle').textContent = "✏️ Modifier le Projet";
@@ -1401,8 +1502,10 @@
   window.resetForm = function() {
     document.getElementById('projectForm').reset();
     document.getElementById('editId').value = '';
+    editingDraftStepIdx = null;
     draftSteps = [];
     setDefaultDates();
+    syncStepEditorButton();
     syncStepDefaultDates();
     renderDraftSteps();
     document.getElementById('formTitle').textContent = "➕ Nouveau Projet";
@@ -1423,6 +1526,48 @@
     const step = p.steps[stepIdx];
     step.done = !step.done;
     p.history = addHistoryEntry(p, `${step.done ? "Étape validée" : "Étape rouverte"} : "${step.text}"`);
+    await persistProject(p, p._ownerUid || currentUser.uid);
+    if (document.getElementById('detailModal').classList.contains('open')) openProjectModal(projId);
+  };
+
+  window.startModalStepEdit = function(projId, stepIdx) {
+    modalEditingStep = { projId: String(projId), stepIdx: Number(stepIdx) };
+    openProjectModal(projId);
+  };
+
+  window.cancelModalStepEdit = function(projId) {
+    modalEditingStep = null;
+    openProjectModal(projId);
+  };
+
+  window.saveModalStepEdit = async function(projId, stepIdx) {
+    if (!currentUser) return;
+    const p = projects.find(x => String(x.id) === String(projId));
+    if (!p || !p.steps || !p.steps[stepIdx]) return;
+    if (!canEditProject(p)) { alert("Ce projet est partagé en lecture seule."); return; }
+
+    const startVal = document.getElementById(`mStepStart_${stepIdx}`)?.value || "";
+    const endVal = document.getElementById(`mStepEnd_${stepIdx}`)?.value || startVal;
+    const ownerVal = (document.getElementById(`mStepOwner_${stepIdx}`)?.value || "").trim();
+
+    if (startVal && endVal && endVal < startVal) {
+      alert("La date de fin de l'étape doit être postérieure ou égale à sa date de début.");
+      return;
+    }
+
+    const currentStep = normalizeStep(p.steps[stepIdx], p.start, p.end);
+    p.steps[stepIdx] = {
+      ...currentStep,
+      start: startVal,
+      end: endVal,
+      due: endVal,
+      owner: ownerVal
+    };
+    p.history = addHistoryEntry(
+      p,
+      `Étape "${currentStep.text}" mise à jour (${formatFr(startVal)} → ${formatFr(endVal)}${ownerVal ? `, ${ownerVal}` : ""})`
+    );
+    modalEditingStep = null;
     await persistProject(p, p._ownerUid || currentUser.uid);
     if (document.getElementById('detailModal').classList.contains('open')) openProjectModal(projId);
   };
@@ -1814,7 +1959,54 @@
     const color = getImpTheme(p.importance).main;
     const hist = Array.isArray(p.history) ? p.history : [];
     const isOwner = !p._ownerUid || p._ownerUid === currentUser?.uid;
+    const canEdit = canEditProject(p);
     const todayStr = toIso(new Date());
+
+    const stepsHtml = (p.steps || []).map((rawStep, idx) => {
+      const s = normalizeStep(rawStep, p.start, p.end);
+      const issue = getStepDateIssue(s, p.start, p.end);
+      const sLate = isStepLate(s, p.start, p.end, todayStr);
+      const rangeTxt = formatStepRange(s);
+      const metaParts = [rangeTxt, s.owner ? `👤 ${escapeHtml(s.owner)}` : ''].filter(Boolean);
+      const isEditingThis = modalEditingStep && modalEditingStep.projId === String(p.id) && modalEditingStep.stepIdx === idx;
+
+      return `
+        <div class="modal-step-row ${s.done ? 'done' : ''} ${(issue || sLate) ? 'warn-date' : ''}">
+          <div class="modal-step-top">
+            <label class="modal-step-toggle ${s.done ? 'done' : ''}" onclick="toggleStep('${p.id}', ${idx})">
+              <input type="checkbox" ${s.done ? 'checked' : ''} readonly onclick="event.stopPropagation(); toggleStep('${p.id}', ${idx});" />
+              <span class="step-main-label"><strong>${escapeHtml(s.text)}</strong></span>
+              ${metaParts.length ? `<span class="step-tag">(${metaParts.join(' · ')})</span>` : ''}
+              ${sLate ? `<span class="step-warn-badge">⏰ Étape en retard</span>` : ''}
+              ${issue ? `<span class="step-warn-badge">⚠️ ${escapeHtml(issue)}</span>` : ''}
+            </label>
+            ${canEdit ? `
+              <button type="button" class="btn-outline btn-xs" title="Modifier dates et responsable" onclick="startModalStepEdit('${p.id}', ${idx})">
+                ✏️ Dates / Resp.
+              </button>` : ''}
+          </div>
+          ${isEditingThis ? `
+            <div class="modal-step-edit-box" onclick="event.stopPropagation()">
+              <div class="row-2">
+                <div>
+                  <div class="mini-lbl">Début étape</div>
+                  <input type="date" id="mStepStart_${idx}" value="${escapeHtml(s.start)}" />
+                </div>
+                <div>
+                  <div class="mini-lbl">Fin étape</div>
+                  <input type="date" id="mStepEnd_${idx}" value="${escapeHtml(s.end)}" />
+                </div>
+              </div>
+              <div class="step-meta-row">
+                <input type="text" id="mStepOwner_${idx}" value="${escapeHtml(s.owner)}" placeholder="Responsable" />
+                <div class="step-btn-group">
+                  <button type="button" class="btn-primary btn-xs" onclick="saveModalStepEdit('${p.id}', ${idx})">✓ Enregistrer</button>
+                  <button type="button" class="btn-outline btn-xs" onclick="cancelModalStepEdit('${p.id}')">Annuler</button>
+                </div>
+              </div>
+            </div>` : ''}
+        </div>`;
+    }).join('');
 
     document.getElementById('modalContent').innerHTML = `
       <div style="display:flex; justify-content:space-between; align-items:start; gap:10px;">
@@ -1835,21 +2027,8 @@
         <div class="progress-head"><span>Avancement</span><span>${prog}%</span></div>
         <div class="progress-track"><div class="progress-fill" style="width:${prog}%; background:${color};"></div></div>
       </div>
-      <div class="checklist" style="margin:14px 0 18px;">
-        ${(p.steps || []).map((s, idx) => {
-          const issue = getStepDateIssue(s, p.start, p.end);
-          const sLate = isStepLate(s, p.start, p.end, todayStr);
-          const rangeTxt = formatStepRange(s);
-          const metaParts = [rangeTxt, s.owner ? `👤 ${escapeHtml(s.owner)}` : ''].filter(Boolean);
-          return `
-            <div class="check-item ${s.done ? 'done' : ''} ${(issue || sLate) ? 'warn-date' : ''}" onclick="toggleStep(${p.id}, ${idx})">
-              <input type="checkbox" ${s.done ? 'checked' : ''} readonly />
-              <span>${escapeHtml(s.text)}</span>
-              ${metaParts.length ? `<span class="step-tag">(${metaParts.join(' · ')})</span>` : ''}
-              ${sLate ? `<span class="step-warn-badge">⏰ Étape en retard</span>` : ''}
-              ${issue ? `<span class="step-warn-badge">⚠️ ${escapeHtml(issue)}</span>` : ''}
-            </div>`;
-        }).join('')}
+      <div class="modal-steps-list">
+        ${stepsHtml || `<p style="font-size:0.82rem; color:var(--text-muted);">Aucune étape définie.</p>`}
       </div>
       ${hist.length ? `
         <div class="history-box" style="margin-bottom:16px;">
@@ -1862,7 +2041,7 @@
         ${isOwner ? `<button class="btn-outline" onclick="openShareModal(${p.id})">Partager</button>` : ''}
         <button class="btn-outline" onclick="cloneProject(${p.id}); closeModal();">Cloner</button>
         ${isOwner ? `<button class="btn-danger" onclick="deleteProject(${p.id})">Supprimer</button>` : ''}
-        ${canEditProject(p) ? `<button class="btn-primary" onclick="editProject(${p.id})">Modifier</button>` : ''}
+        ${canEdit ? `<button class="btn-primary" onclick="editProject(${p.id})">Modifier le projet</button>` : ''}
       </div>`;
     document.getElementById('detailModal').classList.add('open');
   };
@@ -1928,7 +2107,10 @@
     }
   };
 
-  window.closeModal = () => document.getElementById('detailModal').classList.remove('open');
+  window.closeModal = function() {
+    modalEditingStep = null;
+    document.getElementById('detailModal').classList.remove('open');
+  };
 
   window.exportData = function() {
     const blob = new Blob([JSON.stringify(ownProjects.map(stripInternalFields), null, 2)], { type: 'application/json' });
@@ -2053,6 +2235,7 @@
   document.getElementById("filterStatus")?.addEventListener("change", renderAll);
 
   setDefaultDates();
+  syncStepEditorButton();
   syncStepDefaultDates();
 </script>
 </body>
