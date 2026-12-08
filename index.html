@@ -99,6 +99,45 @@
       display: none; align-items: center; gap: 12px; font-size: 0.85rem;
     }
 
+    /* Bulle de survol sur les étapes clés de la frise */
+    #ganttStepTooltip {
+      position: fixed;
+      z-index: 250;
+      pointer-events: none;
+      display: none;
+      max-width: 340px;
+      background: #0f172a;
+      color: #f8fafc;
+      border: 1px solid #334155;
+      border-radius: 10px;
+      padding: 10px 13px;
+      box-shadow: 0 14px 32px rgba(15, 23, 42, 0.35);
+      font-size: 0.78rem;
+      line-height: 1.45;
+    }
+    .gantt-tt-title {
+      font-weight: 700;
+      font-size: 0.84rem;
+      color: #ffffff;
+      margin-bottom: 4px;
+      word-break: break-word;
+    }
+    .gantt-tt-row {
+      color: #cbd5e1;
+      font-size: 0.74rem;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      margin-top: 2px;
+    }
+    .gantt-tt-hint {
+      color: #93c5fd;
+      font-size: 0.7rem;
+      margin-top: 6px;
+      padding-top: 5px;
+      border-top: 1px solid rgba(148, 163, 184, 0.25);
+    }
+
     /* KPI Bar */
     .kpi-grid {
       display: grid; grid-template-columns: repeat(auto-fit, minmax(165px, 1fr));
@@ -282,6 +321,11 @@
     }
     .gantt-bar.step-bar {
       height: 22px; border-radius: 6px; box-shadow: 0 1px 4px rgba(15, 23, 42, 0.1);
+      transition: transform 0.12s ease, box-shadow 0.12s ease;
+    }
+    .gantt-bar.step-bar:hover {
+      transform: translateY(-1px);
+      z-index: 4;
     }
     .gantt-bar.overlap-bar {
       box-shadow: 0 0 0 2px #f97316, 0 2px 6px rgba(249, 115, 22, 0.25);
@@ -379,7 +423,7 @@
     /* Impression PDF */
     @media print {
       body { background: #fff; }
-      #authScreen, #undoBanner, .header-actions, .panel:first-child, .filter-bar, .view-tabs, .cal-controls, .modal-backdrop {
+      #authScreen, #undoBanner, #ganttStepTooltip, .header-actions, .panel:first-child, .filter-bar, .view-tabs, .cal-controls, .modal-backdrop {
         display: none !important;
       }
       header { background: #fff; color: #0f172a; box-shadow: none; border-bottom: 2px solid #0f172a; padding: 10px 0; }
@@ -619,6 +663,8 @@
   </main>
 </div>
 
+<div id="ganttStepTooltip" role="tooltip"></div>
+
 <div id="undoBanner">
   <span id="undoText">Projet supprimé.</span>
   <button type="button" class="btn-primary btn-xs" onclick="restoreDeletedProject()">↩ Annuler la suppression</button>
@@ -678,7 +724,7 @@
   let templates = [];
   let draftSteps = [];
   let editingDraftStepIdx = null;
-  let modalEditingStep = null; // { projId, stepIdx }
+  let modalEditingStep = null;
   let draggedDraftIdx = null;
   let expandedGanttProjects = new Set();
   let currentDate = new Date();
@@ -871,6 +917,7 @@
       projects = [];
       templates = [];
       expandedGanttProjects.clear();
+      hideGanttTooltip();
       document.getElementById("appShell").style.display = "none";
       document.getElementById("authScreen").style.display = "grid";
     }
@@ -1119,6 +1166,52 @@
     updateSyncBadge();
     await setDoc(doc(db, "users", ownerUid, "projects", docId), stripInternalFields(payload));
   }
+
+  /* Bulle au survol des étapes clés sur la frise */
+  function positionGanttTooltip(clientX, clientY) {
+    const tt = document.getElementById("ganttStepTooltip");
+    if (!tt || tt.style.display === "none") return;
+    const pad = 14;
+    const rect = tt.getBoundingClientRect();
+    let left = clientX + pad;
+    let top = clientY + pad;
+    if (left + rect.width > window.innerWidth - 10) {
+      left = Math.max(10, clientX - rect.width - pad);
+    }
+    if (top + rect.height > window.innerHeight - 10) {
+      top = Math.max(10, clientY - rect.height - pad);
+    }
+    tt.style.left = `${left}px`;
+    tt.style.top = `${top}px`;
+  }
+
+  window.showGanttStepTooltip = function(event, encodedTitle, encodedDates, encodedOwner, encodedStatus) {
+    const tt = document.getElementById("ganttStepTooltip");
+    if (!tt) return;
+    const title = decodeURIComponent(encodedTitle || "");
+    const dates = decodeURIComponent(encodedDates || "");
+    const owner = decodeURIComponent(encodedOwner || "");
+    const status = decodeURIComponent(encodedStatus || "");
+
+    tt.innerHTML = `
+      <div class="gantt-tt-title">${escapeHtml(title)}</div>
+      ${dates ? `<div class="gantt-tt-row">📅 ${escapeHtml(dates)}</div>` : ''}
+      ${owner ? `<div class="gantt-tt-row">👤 ${escapeHtml(owner)}</div>` : ''}
+      ${status ? `<div class="gantt-tt-row">${escapeHtml(status)}</div>` : ''}
+      <div class="gantt-tt-hint">Cliquer pour valider / rouvrir l'étape</div>
+    `;
+    tt.style.display = "block";
+    positionGanttTooltip(event.clientX, event.clientY);
+  };
+
+  window.moveGanttStepTooltip = function(event) {
+    positionGanttTooltip(event.clientX, event.clientY);
+  };
+
+  window.hideGanttStepTooltip = function() {
+    const tt = document.getElementById("ganttStepTooltip");
+    if (tt) tt.style.display = "none";
+  };
 
   window.syncStepDefaultDates = function() {
     if (editingDraftStepIdx !== null) return;
@@ -1520,6 +1613,7 @@
 
   window.toggleStep = async function(projId, stepIdx) {
     if (!currentUser) return;
+    hideGanttStepTooltip();
     const p = projects.find(x => String(x.id) === String(projId));
     if (!p || !p.steps || !p.steps[stepIdx]) return;
     if (!canEditProject(p)) { alert("Ce projet est partagé en lecture seule."); return; }
@@ -1573,6 +1667,7 @@
   };
 
   window.toggleGanttExpand = function(projId) {
+    hideGanttStepTooltip();
     const key = String(projId);
     if (expandedGanttProjects.has(key)) expandedGanttProjects.delete(key);
     else expandedGanttProjects.add(key);
@@ -1580,6 +1675,7 @@
   };
 
   window.toggleAllGanttSteps = function(expand) {
+    hideGanttStepTooltip();
     const visible = getFilteredProjects();
     if (expand) visible.forEach(p => expandedGanttProjects.add(String(p.id)));
     else expandedGanttProjects.clear();
@@ -1587,11 +1683,13 @@
   };
 
   window.changeGanttScale = function(scale) {
+    hideGanttStepTooltip();
     ganttScale = scale;
     renderMonthViews();
   };
 
   window.changeMonth = function(delta) {
+    hideGanttStepTooltip();
     if (ganttScale === "weeks") {
       currentDate.setDate(currentDate.getDate() + delta * 14);
     } else if (ganttScale === "quarter") {
@@ -1603,11 +1701,13 @@
   };
 
   window.goToday = function() {
+    hideGanttStepTooltip();
     currentDate = new Date();
     renderMonthViews();
   };
 
   window.switchView = function(view) {
+    if (view !== 'gantt') hideGanttStepTooltip();
     document.getElementById('tabCal').classList.toggle('active', view === 'calendar');
     document.getElementById('tabGantt').classList.toggle('active', view === 'gantt');
     document.getElementById('tabKanban').classList.toggle('active', view === 'kanban');
@@ -1697,7 +1797,7 @@
     grid.innerHTML = html;
   }
 
-  function buildBarHtml(startIso, endIso, rangeStartIso, rangeEndIso, days, totalDays, fillPct, colorMain, colorLight, colorText, labelLeft, labelRight, extraClass, onClickAttr) {
+  function buildBarHtml(startIso, endIso, rangeStartIso, rangeEndIso, days, totalDays, fillPct, colorMain, colorLight, colorText, labelLeft, labelRight, extraClass, onClickAttr, hoverAttrs = '') {
     if (!startIso || !endIso || endIso < rangeStartIso || startIso > rangeEndIso) return '';
     const clampedStart = startIso < rangeStartIso ? rangeStartIso : startIso;
     const clampedEnd = endIso > rangeEndIso ? rangeEndIso : endIso;
@@ -1707,7 +1807,7 @@
     const leftPct = (startIdx / totalDays) * 100;
     const widthPct = ((endIdx - startIdx + 1) / totalDays) * 100;
     return `
-      <div class="gantt-bar ${extraClass}" onclick="${onClickAttr}" style="left:calc(${leftPct}% + 2px); width:calc(${widthPct}% - 4px); background:${colorLight}; border:1px solid ${colorMain};">
+      <div class="gantt-bar ${extraClass}" onclick="${onClickAttr}" ${hoverAttrs} style="left:calc(${leftPct}% + 2px); width:calc(${widthPct}% - 4px); background:${colorLight}; border:1px solid ${colorMain};">
         <div class="gantt-bar-fill" style="width:${fillPct}%; background:${colorMain}; opacity:0.85;"></div>
         <div class="gantt-bar-text" style="color:${fillPct > 55 ? '#fff' : colorText};">
           <span>${labelLeft}</span>
@@ -1793,6 +1893,15 @@
             const stepBg = st.done ? '#d1fae5' : (sLate ? '#fee2e2' : (isOv ? '#ffedd5' : '#f1f5f9'));
             const stepText = st.done ? '#065f46' : (sLate ? '#991b1b' : (isOv ? '#9a3412' : '#1e293b'));
 
+            const rangeLabel = st.start
+              ? (st.start === st.end ? formatFr(st.start) : `${formatFr(st.start)} → ${formatFr(st.end)}`)
+              : "Dates non définies";
+            const statusLabel = st.done
+              ? "✅ Validée"
+              : (sLate ? "⏰ En retard" : (isOv ? "🔀 Chevauchement" : "⚡ En cours"));
+
+            const hoverAttrs = `onmouseenter="showGanttStepTooltip(event, '${encodeURIComponent(st.text)}', '${encodeURIComponent(rangeLabel)}', '${encodeURIComponent(st.owner || '')}', '${encodeURIComponent(statusLabel)}')" onmousemove="moveGanttStepTooltip(event)" onmouseleave="hideGanttStepTooltip()"`;
+
             return buildBarHtml(
               st.start, st.end, rangeStartIso, rangeEndIso, days, totalDays,
               st.done ? 100 : 35,
@@ -1800,7 +1909,8 @@
               `${st.done ? '✓ ' : (sLate ? '⏰ ' : (isOv ? '🔀 ' : ''))}${escapeHtml(st.text)}`,
               st.owner ? escapeHtml(st.owner) : '',
               `step-bar ${isOv ? 'overlap-bar' : ''}`,
-              `toggleStep(${p.id}, ${idx})`
+              `toggleStep(${p.id}, ${idx})`,
+              hoverAttrs
             );
           }).join('');
 
@@ -1951,6 +2061,7 @@
   }
 
   window.openProjectModal = function(id) {
+    hideGanttStepTooltip();
     const p = projects.find(x => String(x.id) === String(id));
     if (!p) return;
     const prog = getProgress(p);
@@ -2233,6 +2344,8 @@
   document.getElementById("filterOwner")?.addEventListener("change", renderAll);
   document.getElementById("filterPriority")?.addEventListener("change", renderAll);
   document.getElementById("filterStatus")?.addEventListener("change", renderAll);
+  document.getElementById("ganttContainer")?.addEventListener("scroll", hideGanttStepTooltip);
+  window.addEventListener("scroll", hideGanttStepTooltip, true);
 
   setDefaultDates();
   syncStepEditorButton();
