@@ -32,6 +32,31 @@
       min-height: 100vh;
     }
 
+    /* Logo */
+    .brand-logo {
+      width: 34px;
+      height: 34px;
+      object-fit: contain;
+      border-radius: 8px;
+      flex-shrink: 0;
+    }
+
+    .auth-logo {
+      width: 44px;
+      height: 44px;
+      object-fit: contain;
+      border-radius: 10px;
+      flex-shrink: 0;
+    }
+
+    .brand-fallback-emoji {
+      font-size: 1.3rem;
+      line-height: 1;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
     /* Écran de connexion */
     .auth-screen {
       min-height: 100vh;
@@ -48,6 +73,13 @@
       border-radius: 16px;
       padding: 26px;
       box-shadow: var(--shadow);
+    }
+
+    .auth-header {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 10px;
     }
 
     .auth-tabs {
@@ -682,8 +714,9 @@
 
 <div class="auth-screen" id="authScreen">
   <div class="auth-card">
-    <div style="display:flex; align-items:center; gap:8px; margin-bottom:10px;">
-      <span style="font-size:1.4rem;">🚀</span>
+    <div class="auth-header">
+      <img src="logo-harkpilot.png" alt="Logo HarkPilot" class="auth-logo" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-flex';" />
+      <span class="brand-fallback-emoji" style="display:none; font-size:1.4rem;">🚀</span>
       <h1 style="font-size:1.25rem;">HarkPilot</h1>
     </div>
     <p id="authSubtitle" style="font-size:0.84rem; color:var(--text-muted); margin-bottom:14px;">
@@ -718,7 +751,8 @@
 <div class="app-shell" id="appShell">
   <header>
     <div class="brand">
-      <span style="font-size:1.3rem;">🚀</span>
+      <img src="logo-harkpilot.png" alt="Logo HarkPilot" class="brand-logo" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-flex';" />
+      <span class="brand-fallback-emoji" style="display:none;">🚀</span>
       <h1>HarkPilot</h1>
       <span class="sync-badge" id="syncStatus">☁️ Synchronisé</span>
     </div>
