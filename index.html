@@ -1159,7 +1159,6 @@
   import {
     getFirestore,
     collection,
-    collectionGroup,
     query,
     where,
     orderBy,
@@ -1189,7 +1188,7 @@
   let authMode = "login";
   let currentUser = null;
   let unsubscribeOwn = null;
-  let unsubscribeShared = null;
+  let sharedSubUnsubscribers = [];
   let unsubscribeTemplates = null;
 
   const chatListenersByKey = new Map();
@@ -1346,6 +1345,64 @@
     }
     chatListenersByKey.clear();
     chatDocsByProject.clear();
+  }
+
+  function stopSharedSubListeners() {
+    sharedSubUnsubscribers.forEach(fn => fn());
+    sharedSubUnsubscribers = [];
+  }
+
+  async function emailExistsInUsers(targetEmail) {
+    const clean = String(targetEmail || "").trim().toLowerCase();
+    if (!clean) return false;
+    const snap = await getDocs(collection(db, "users"));
+    return snap.docs.some(d => String(d.data()?.email || "").trim().toLowerCase() === clean);
+  }
+
+  async function subscribeSharedProjectsByUsers(user) {
+    stopSharedSubListeners();
+    if (!user || !user.email) {
+      sharedProjects = [];
+      mergeProjectsList();
+      return;
+    }
+
+    const targetEmail = user.email.trim().toLowerCase();
+    const perUserDocsMap = new Map();
+
+    const rebuildSharedList = () => {
+      const merged = [];
+      for (const list of perUserDocsMap.values()) {
+        merged.push(...list);
+      }
+      sharedProjects = merged;
+      mergeProjectsList();
+    };
+
+    try {
+      const usersSnap = await getDocs(collection(db, "users"));
+      const otherUsers = usersSnap.docs.filter(d => d.id !== user.uid);
+
+      for (const uDoc of otherUsers) {
+        const ownerUid = uDoc.id;
+        const q = query(
+          collection(db, "users", ownerUid, "projects"),
+          where("sharedWith", "array-contains", targetEmail)
+        );
+        const unsub = onSnapshot(q, (snap) => {
+          perUserDocsMap.set(
+            ownerUid,
+            snap.docs.map(d => ({ ...d.data(), _ownerUid: ownerUid, _docId: d.id }))
+          );
+          rebuildSharedList();
+        }, (err) => {
+          console.error(`Erreur lecture projets partagés de ${ownerUid} :`, err.code, err.message);
+        });
+        sharedSubUnsubscribers.push(unsub);
+      }
+    } catch (err) {
+      console.error("Erreur récupération des utilisateurs pour projets partagés :", err.code, err.message);
+    }
   }
 
   async function markProjectChatAsRead(p, persistCloud = true) {
@@ -1692,7 +1749,7 @@
         }
         await setDoc(doc(db, "users", cred.user.uid), {
           login: loginName || email.split("@")[0],
-          email,
+          email: email.toLowerCase(),
           createdAt: new Date().toISOString()
         }, { merge: true });
       } else {
@@ -1715,13 +1772,18 @@
   onAuthStateChanged(auth, async (user) => {
     currentUser = user;
     if (unsubscribeOwn) { unsubscribeOwn(); unsubscribeOwn = null; }
-    if (unsubscribeShared) { unsubscribeShared(); unsubscribeShared = null; }
+    stopSharedSubListeners();
     if (unsubscribeTemplates) { unsubscribeTemplates(); unsubscribeTemplates = null; }
     stopAllChatListeners();
 
     if (user) {
       chatLastRead = loadLocalLastReadMap(user.uid);
       try {
+        await setDoc(doc(db, "users", user.uid), {
+          email: (user.email || "").trim().toLowerCase(),
+          login: user.displayName || (user.email || "").split("@")[0]
+        }, { merge: true });
+
         const userSnap = await getDoc(doc(db, "users", user.uid));
         if (userSnap.exists() && userSnap.data()?.chatLastRead) {
           chatLastRead = { ...chatLastRead, ...userSnap.data().chatLastRead };
@@ -1743,28 +1805,7 @@
         mergeProjectsList();
       });
 
-      if (user.email) {
-        const targetEmail = user.email.trim().toLowerCase();
-        console.log("Recherche projets partagés pour :", targetEmail);
-        const sharedQ = query(
-          collectionGroup(db, "projects"),
-          where("sharedWith", "array-contains", targetEmail)
-        );
-        unsubscribeShared = onSnapshot(sharedQ, (snap) => {
-          console.log("Projets partagés trouvés :", snap.size, snap.docs.map(d => d.ref.path));
-          sharedProjects = snap.docs
-            .filter(d => !d.ref.path.startsWith(`users/${user.uid}/`))
-            .map(d => {
-              const parts = d.ref.path.split("/");
-              return { ...d.data(), _ownerUid: parts[1], _docId: d.id };
-            });
-          mergeProjectsList();
-        }, (err) => {
-          console.error("Erreur Firestore projets partagés :", err.code, err.message);
-          sharedProjects = [];
-          mergeProjectsList();
-        });
-      }
+      await subscribeSharedProjectsByUsers(user);
 
       const tplCol = collection(db, "users", user.uid, "templates");
       unsubscribeTemplates = onSnapshot(tplCol, (snap) => {
@@ -2481,6 +2522,12 @@
     const email = document.getElementById("shareEmailInput").value.trim().toLowerCase();
     const role = document.getElementById("shareRoleInput").value;
     if (!email) return;
+
+    const exists = await emailExistsInUsers(email);
+    if (!exists) {
+      alert("L'adresse e-mail entrée n'appartient à aucun utilisateur du site.");
+      return;
+    }
 
     const viewers = Array.from(new Set([...(p.sharedWith || []), email]));
     const editorsSet = new Set(p.sharedEditors || []);
