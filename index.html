@@ -1332,7 +1332,9 @@
 
         updateFloatingChatUI();
         renderAll();
-      }, () => {});
+      }, (err) => {
+        console.error(`Erreur Firestore messages (${key}) :`, err.code, err.message);
+      });
 
       chatListenersByKey.set(key, unsub);
     }
@@ -1513,7 +1515,8 @@
       saveLocalLastReadMap(currentUser.uid, chatLastRead);
       await setDoc(doc(db, "users", currentUser.uid), { chatLastRead }, { merge: true });
       updateFloatingChatUI();
-    } catch {
+    } catch (err) {
+      console.error("Erreur envoi message :", err.code, err.message);
       alert("Impossible d'envoyer le message. Vérifie les règles Firestore sur messages.");
     }
   };
@@ -1741,8 +1744,14 @@
       });
 
       if (user.email) {
-        const sharedQ = query(collectionGroup(db, "projects"), where("sharedWith", "array-contains", user.email.toLowerCase()));
+        const targetEmail = user.email.trim().toLowerCase();
+        console.log("Recherche projets partagés pour :", targetEmail);
+        const sharedQ = query(
+          collectionGroup(db, "projects"),
+          where("sharedWith", "array-contains", targetEmail)
+        );
         unsubscribeShared = onSnapshot(sharedQ, (snap) => {
+          console.log("Projets partagés trouvés :", snap.size, snap.docs.map(d => d.ref.path));
           sharedProjects = snap.docs
             .filter(d => !d.ref.path.startsWith(`users/${user.uid}/`))
             .map(d => {
@@ -1750,7 +1759,8 @@
               return { ...d.data(), _ownerUid: parts[1], _docId: d.id };
             });
           mergeProjectsList();
-        }, () => {
+        }, (err) => {
+          console.error("Erreur Firestore projets partagés :", err.code, err.message);
           sharedProjects = [];
           mergeProjectsList();
         });
