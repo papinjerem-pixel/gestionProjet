@@ -1008,6 +1008,9 @@
     .modal-step-toggle.done .step-main-label { text-decoration: line-through; opacity: 0.7; }
     .modal-step-edit-box { margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--line); display: flex; flex-direction: column; gap: 8px; }
     #modalContent > .composer-panel { border: none; box-shadow: none; padding: 0; }
+    .side-rail .rail-nav-btn { color: #cbd5e1; border: 1px solid transparent; }
+    .side-rail .rail-nav-btn:hover { color: #fff; background: var(--rail-elevated); }
+    .side-rail .rail-nav-btn.active { color: #fff; background: rgba(37, 99, 235, 0.22); border-color: rgba(96, 165, 250, 0.45); }
   </style>
 </head>
 <body>
@@ -1176,8 +1179,8 @@
         <div class="views-header">
           <div class="cal-nav" id="calNav" style="visibility:hidden;">
             <select id="ganttScaleSelect" onchange="changeGanttScale(this.value)" style="width:auto; padding:5px 8px; font-size:0.78rem;">
-              <option value="month" selected>Mois</option>
-              <option value="weeks">8 semaines</option>
+              <option value="month">Mois</option>
+              <option value="weeks" selected>8 semaines</option>
               <option value="quarter">Trimestre</option>
             </select>
             <button type="button" class="btn-outline btn-xs" onclick="changeMonth(-1)">◀</button>
@@ -1452,7 +1455,7 @@ const sharedDocsByOwner = new Map();
   let draggedDraftIdx = null;
   let expandedGanttProjects = new Set();
   let currentDate = new Date();
-  let ganttScale = "month";
+  let ganttScale = "weeks";
   let isSyncing = false;
   let lastDeleted = null;
   let undoTimer = null;
@@ -1978,7 +1981,7 @@ window.openProjectFormModal = function() {
     showProjectFormModal();
   };
 
-  function getProgress(p) { return (!p.steps || !p.steps.length) ? 0 : Math.round((p.steps.filter(s => s.done).length / p.steps.length) * 100); }
+  function getProgress(p) { return (!p.steps || !p.steps.length) ? (p.done ? 100 : 0) : Math.round((p.steps.filter(s => s.done).length / p.steps.length) * 100); }
   function isProjectLate(p) { return Boolean(p.end && p.end < toIso(new Date()) && getProgress(p) < 100); }
   function isStepLate(step, projectStart, projectEnd, todayStr = toIso(new Date())) {
     if (step?.done) return false;
@@ -2236,7 +2239,7 @@ window.openProjectFormModal = function() {
     if (!currentUser) return;
     const p = projects.find(x => String(x.id) === String(id)); if (!p) return;
     const cloned = {
-      ...stripInternalFields(JSON.parse(JSON.stringify(p))), id: Date.now(), name: `${p.name} (Copie)`,
+      ...stripInternalFields(JSON.parse(JSON.stringify(p))), id: Date.now(), name: `${p.name} (Copie)`, done: false,
       isCollaborative: false, sharedWith: [], sharedEditors: [],
       steps: (p.steps || []).map((s, idx) => ({ ...normalizeStep(s, p.start, p.end, idx), done: false })),
       history: addHistoryEntry({}, `Dupliqué depuis "${p.name}"`)
@@ -2343,6 +2346,21 @@ window.removeShareMember = async function(rawId, rawEmail) {
 
   function setDefaultDates() { const today = new Date().toISOString().split('T')[0]; document.getElementById('pStart').value = today; document.getElementById('pEnd').value = today; }
 
+  window.toggleProjectDone = async function(rawId) {
+    if (!currentUser) return;
+    const id = decodeURIComponent(String(rawId));
+    const p = projects.find(x => String(x.id) === id); if (!p || (p.steps || []).length) return;
+    if (!canEditProject(p)) { alert("Ce projet est partagé en lecture seule."); return; }
+    const done = !p.done;
+    await persistProject({ ...p, done, history: addHistoryEntry(p, done ? "Projet terminé" : "Projet rouvert") }, p._ownerUid || currentUser.uid);
+    if (document.getElementById('detailModal').classList.contains('open')) openProjectModal(id);
+  };
+
+  function doneButtonHtml(p) {
+    if ((p.steps || []).length || !canEditProject(p)) return '';
+    return `<button type="button" class="btn-outline" onclick="toggleProjectDone('${encodeArg(p.id)}')">${p.done ? '↩ Rouvrir' : '✅ Terminer le projet'}</button>`;
+  }
+
   window.toggleStep = async function(projId, stepIdx) {
     if (!currentUser) return; hideGanttStepTooltip();
     const p = projects.find(x => String(x.id) === String(projId)); if (!p?.steps?.[stepIdx]) return;
@@ -2428,8 +2446,12 @@ window.removeShareMember = async function(rawId, rawEmail) {
       if (dl < todayStr) urgentSteps.push({ p, st, dl, kind: "late" });
       else if (dl <= soonStr) urgentSteps.push({ p, st, dl, kind: "soon" });
     });
+    for (const p of visibleProjects) {
+      if (getProgress(p) >= 100 || !p.end || p.end > soonStr) continue;
+      urgentSteps.push({ p, st: { text: p.name, owner: "" }, dl: p.end, kind: p.end < todayStr ? "late" : "soon", isProject: true });
+    }
     urgentSteps.sort((a, b) => a.dl.localeCompare(b.dl));
-    const urgentHtml = urgentSteps.length ? urgentSteps.slice(0, 10).map(item => `<div class="dash-item ${item.kind === 'late' ? 'late-step' : ''}" onclick="openProjectModal(${item.p.id})"><div><div class="dash-item-title">${escapeHtml(item.st.text)}</div><div class="dash-item-meta">${escapeHtml(item.p.name)}${item.st.owner ? ` · ${escapeHtml(item.st.owner)}` : ''}</div></div><span class="dash-pill ${item.kind === 'late' ? 'danger' : 'warn'}">${item.kind === 'late' ? 'Retard' : 'Proche'} · ${formatFr(item.dl)}</span></div>`).join("") : `<div style="font-size:0.8rem; color:var(--ink-soft); padding:10px 0;">Aucune échéance critique sous 7 jours.</div>`;
+    const urgentHtml = urgentSteps.length ? urgentSteps.slice(0, 10).map(item => `<div class="dash-item ${item.kind === 'late' ? 'late-step' : ''}" onclick="openProjectModal(${item.p.id})"><div><div class="dash-item-title">${escapeHtml(item.st.text)}</div><div class="dash-item-meta">${item.isProject ? '🏁 Fin de projet' : escapeHtml(item.p.name)}${item.st.owner ? ` · ${escapeHtml(item.st.owner)}` : ''}</div></div><span class="dash-pill ${item.kind === 'late' ? 'danger' : 'warn'}">${item.kind === 'late' ? 'Retard' : 'Proche'} · ${formatFr(item.dl)}</span></div>`).join("") : `<div style="font-size:0.8rem; color:var(--ink-soft); padding:10px 0;">Aucune échéance critique sous 7 jours.</div>`;
 
     const health = [...visibleProjects].sort((a, b) => (Number(getUnreadCountForProject(b) > 0) - Number(getUnreadCountForProject(a) > 0)) || (Number(isProjectLate(b) || hasLateSteps(b)) - Number(isProjectLate(a) || hasLateSteps(a))) || (getProgress(a) - getProgress(b)));
     const healthHtml = health.length ? health.map(p => {
@@ -2437,13 +2459,13 @@ window.removeShareMember = async function(rawId, rawEmail) {
       return `<div class="dash-item ${late ? 'late-step' : ''}" onclick="openProjectModal(${p.id})"><div><div class="dash-item-title">${escapeHtml(p.name)}</div><div class="dash-item-meta">📅 ${formatFr(p.start)} → ${formatFr(p.end)} · ${(p.steps || []).filter(s => s.done).length}/${(p.steps || []).length}</div></div><div style="display:flex; gap:5px; align-items:center;">${unread > 0 ? `<span class="dash-pill danger">💬 ${unread}</span>` : ''}${sLate > 0 ? `<span class="dash-pill warn">⚠️ ${sLate}</span>` : ''}<span class="dash-pill ${prog === 100 ? 'ok' : (late ? 'danger' : 'info')}" style="${prog < 100 && !late ? `background:${color}18; color:${color};` : ''}">${prog}%</span></div></div>`;
     }).join("") : `<div style="font-size:0.8rem; color:var(--ink-soft); padding:10px 0;">Aucun projet dans ce périmètre.</div>`;
 
-    container.innerHTML = `<div class="dash-grid-2"><div class="dash-card"><div class="dash-card-title"><span>🎯 Répartition par priorité</span><span class="dash-sub">${visibleProjects.length}</span></div>${prioHtml}</div><div class="dash-card"><div class="dash-card-title"><span>👥 Charge par responsable</span><span class="dash-sub">${sortedOwners.length}</span></div><div class="dash-list">${ownersHtml}</div></div></div><div class="dash-grid-2"><div class="dash-card"><div class="dash-card-title"><span>🚨 Étapes retard / 7j</span><span class="dash-sub">${urgentSteps.length}</span></div><div class="dash-list">${urgentHtml}</div></div><div class="dash-card"><div class="dash-card-title"><span>📌 Vigilance</span><span class="dash-sub">Cliquer</span></div><div class="dash-list">${healthHtml}</div></div></div>`;
+    container.innerHTML = `<div class="dash-grid-2"><div class="dash-card"><div class="dash-card-title"><span>🎯 Répartition par priorité</span><span class="dash-sub">${visibleProjects.length}</span></div>${prioHtml}</div><div class="dash-card"><div class="dash-card-title"><span>👥 Charge par responsable</span><span class="dash-sub">${sortedOwners.length}</span></div><div class="dash-list">${ownersHtml}</div></div></div><div class="dash-grid-2"><div class="dash-card"><div class="dash-card-title"><span>🚨 Retards / 7j</span><span class="dash-sub">${urgentSteps.length}</span></div><div class="dash-list">${urgentHtml}</div></div><div class="dash-card"><div class="dash-card-title"><span>📌 Vigilance</span><span class="dash-sub">Cliquer</span></div><div class="dash-list">${healthHtml}</div></div></div>`;
   }
 
   function getGanttRange() {
     const year = currentDate.getFullYear(), month = currentDate.getMonth();
     if (ganttScale === "weeks") {
-      const start = new Date(year, month, currentDate.getDate()); start.setDate(start.getDate() - ((start.getDay() + 6) % 7));
+      const start = new Date(year, month, currentDate.getDate()); start.setDate(start.getDate() - ((start.getDay() + 6) % 7) - 7);
       const days = Array.from({ length: 56 }, (_, i) => { const dt = new Date(start); dt.setDate(start.getDate() + i); return dt; });
       return { days, label: `${days[0].toLocaleDateString("fr-FR", { day: "2-digit", month: "short" })} — ${days[55].toLocaleDateString("fr-FR", { day: "2-digit", month: "short", year: "numeric" })}` };
     }
@@ -2461,7 +2483,7 @@ window.removeShareMember = async function(rawId, rawEmail) {
     const cs = startIso < rangeStartIso ? rangeStartIso : startIso, ce = endIso > rangeEndIso ? rangeEndIso : endIso;
     const si = days.findIndex(d => toIso(d) === cs), ei = days.findIndex(d => toIso(d) === ce);
     if (si === -1 || ei === -1) return '';
-    return `<div class="gantt-bar ${extraClass}" onclick="${onClickAttr}" ${hoverAttrs} style="left:calc(${(si / totalDays) * 100}% + 2px); width:calc(${((ei - si + 1) / totalDays) * 100}% - 4px); background:${colorLight}; border:1px solid ${colorMain};"><div class="gantt-bar-fill" style="width:${fillPct}%; background:${colorMain}; opacity:0.88;"></div><div class="gantt-bar-text" style="color:${fillPct > 55 ? '#fff' : colorText};"><span>${labelLeft}</span>${labelRight ? `<span>${labelRight}</span>` : ''}</div></div>`;
+    return `<div class="gantt-bar ${extraClass}" onclick="${onClickAttr}" ${hoverAttrs} style="left:calc(${(si / totalDays) * 100}% + 2px); width:calc(${((ei - si + 1) / totalDays) * 100}% - 4px); background:${colorLight}; border:1px solid ${colorMain};"><div class="gantt-bar-fill" style="width:${fillPct}%; background:${colorMain}; opacity:0.3;"></div><div class="gantt-bar-text" style="color:${colorText};"><span>${labelLeft}</span>${labelRight ? `<span>${labelRight}</span>` : ''}</div></div>`;
   }
 
   function renderGantt(range = getGanttRange()) {
@@ -2525,7 +2547,7 @@ window.removeShareMember = async function(rawId, rawEmail) {
     container.innerHTML = sorted.map(p => {
       const prog = getProgress(p), late = isProjectLate(p), isCollab = isCollaborativeProject(p), unread = getUnreadCountForProject(p), color = getImpTheme(p.importance).main;
       const hist = Array.isArray(p.history) ? p.history.slice(0, 4) : [], isOwner = !p._ownerUid || p._ownerUid === currentUser?.uid, overlaps = getOverlappingStepIndices(p.steps || []);
-      return `<div class="proj-card ${late ? 'late' : ''}"><div class="proj-top"><div><div class="badges-row"><span class="badge imp-${p.importance}">${p.importance}</span><span class="badge ${isCollab ? 'badge-shared' : 'badge-solo'}">${isCollab ? '🤝 Collaboratif' : '👤 Solo'}</span>${unread > 0 ? `<span class="badge badge-unread">💬 ${unread}</span>` : ''}${late ? `<span class="badge badge-late">⏰ Retard</span>` : ''}${hasLateSteps(p) ? `<span class="badge badge-step-late">⚠️ Étapes</span>` : ''}${overlaps.size ? `<span class="badge badge-overlap">🔀 Chev.</span>` : ''}</div><div class="proj-title">${escapeHtml(p.name)}</div><div class="proj-dates">📅 ${formatFr(p.start)} → ${formatFr(p.end)}</div></div><div style="display:flex; gap:6px; flex-wrap:wrap;">${isCollab ? `<button class="btn-outline" onclick="openFloatingChatForProject('${escapeHtml(getProjectChatKey(p))}')">💬${unread > 0 ? ` <strong>${unread}</strong>` : ''}</button>` : ''}${isOwner ? `<button class="btn-outline" onclick="openShareModal('${encodeArg(p.id)}')">🤝</button>` : ''}<button class="btn-outline" onclick="cloneProject(${p.id})">📋</button>${canEditProject(p) ? `<button class="btn-outline" onclick="editProject(${p.id})">✏️</button>` : ''}${isOwner ? `<button class="btn-danger" onclick="deleteProject(${p.id})">🗑️</button>` : ''}</div></div>${p.details ? `<div class="proj-desc">${escapeHtml(p.details)}</div>` : ''}<div class="progress-wrap"><div class="progress-head"><span>Avancement</span><span class="mono" style="color:${color};">${prog}%</span></div><div class="progress-track"><div class="progress-fill" style="width:${prog}%; background:${color};"></div></div></div><div class="checklist">${(p.steps || []).map((s, idx) => {
+      return `<div class="proj-card ${late ? 'late' : ''}"><div class="proj-top"><div><div class="badges-row"><span class="badge imp-${p.importance}">${p.importance}</span><span class="badge ${isCollab ? 'badge-shared' : 'badge-solo'}">${isCollab ? '🤝 Collaboratif' : '👤 Solo'}</span>${unread > 0 ? `<span class="badge badge-unread">💬 ${unread}</span>` : ''}${late ? `<span class="badge badge-late">⏰ Retard</span>` : ''}${hasLateSteps(p) ? `<span class="badge badge-step-late">⚠️ Étapes</span>` : ''}${overlaps.size ? `<span class="badge badge-overlap">🔀 Chev.</span>` : ''}</div><div class="proj-title">${escapeHtml(p.name)}</div><div class="proj-dates">📅 ${formatFr(p.start)} → ${formatFr(p.end)}</div></div><div style="display:flex; gap:6px; flex-wrap:wrap;">${doneButtonHtml(p)}${isCollab ? `<button class="btn-outline" onclick="openFloatingChatForProject('${escapeHtml(getProjectChatKey(p))}')">💬${unread > 0 ? ` <strong>${unread}</strong>` : ''}</button>` : ''}${isOwner ? `<button class="btn-outline" onclick="openShareModal('${encodeArg(p.id)}')">🤝</button>` : ''}<button class="btn-outline" onclick="cloneProject(${p.id})">📋</button>${canEditProject(p) ? `<button class="btn-outline" onclick="editProject(${p.id})">✏️</button>` : ''}${isOwner ? `<button class="btn-danger" onclick="deleteProject(${p.id})">🗑️</button>` : ''}</div></div>${p.details ? `<div class="proj-desc">${escapeHtml(p.details)}</div>` : ''}<div class="progress-wrap"><div class="progress-head"><span>Avancement</span><span class="mono" style="color:${color};">${prog}%</span></div><div class="progress-track"><div class="progress-fill" style="width:${prog}%; background:${color};"></div></div></div><div class="checklist">${(p.steps || []).map((s, idx) => {
         const issue = getStepDateIssue(s, p.start, p.end), sLate = isStepLate(s, p.start, p.end, todayStr), blocker = !s.done ? getBlockingDependency(p.steps, idx) : null, depName = getDependencyLabel(p.steps, idx);
         return `<div class="check-item ${s.done ? 'done' : ''} ${blocker ? 'locked' : ''} ${(issue || sLate) ? 'warn-date' : ''}" onclick="toggleStep(${p.id}, ${idx})"><input type="checkbox" ${s.done ? 'checked' : ''} ${blocker ? 'disabled' : ''} readonly /><span>${escapeHtml(s.text)}</span>${formatStepRange(s) ? `<span class="step-tag">(${formatStepRange(s)})</span>` : ''}${s.owner ? `<span class="step-tag">👤 ${escapeHtml(s.owner)}</span>` : ''}${depName ? `<span class="step-dep-badge">🔗 ${escapeHtml(depName)}</span>` : ''}${sLate ? `<span class="step-warn-badge">⏰ Retard</span>` : ''}${issue ? `<span class="step-warn-badge">⚠️ ${escapeHtml(issue)}</span>` : ''}</div>`;
       }).join('')}</div>${hist.length ? `<div class="history-box"><strong>🕒 Journal</strong><ul class="history-list">${hist.map(h => `<li>• <strong>${escapeHtml(h.date)}</strong> — ${escapeHtml(h.text)}</li>`).join('')}</ul></div>` : ''}</div>`;
@@ -2544,7 +2566,7 @@ window.removeShareMember = async function(rawId, rawEmail) {
       return `<div class="modal-step-row ${s.done ? 'done' : ''} ${blocker ? 'locked' : ''} ${(issue || sLate) ? 'warn-date' : ''}"><div class="modal-step-top"><label class="modal-step-toggle ${s.done ? 'done' : ''}" onclick="toggleStep('${p.id}', ${idx})"><input type="checkbox" ${s.done ? 'checked' : ''} ${blocker ? 'disabled' : ''} readonly onclick="event.stopPropagation(); toggleStep('${p.id}', ${idx});" /><span class="step-main-label"><strong>${escapeHtml(s.text)}</strong></span>${formatStepRange(s) ? `<span class="step-tag">(${formatStepRange(s)})</span>` : ''}${s.owner ? `<span class="step-tag">👤 ${escapeHtml(s.owner)}</span>` : ''}${depName ? `<span class="step-dep-badge">🔗 ${escapeHtml(depName)}</span>` : ''}${sLate ? `<span class="step-warn-badge">⏰ Retard</span>` : ''}${issue ? `<span class="step-warn-badge">⚠️ ${escapeHtml(issue)}</span>` : ''}</label>${canEdit ? `<button type="button" class="btn-outline btn-xs" onclick="startModalStepEdit('${p.id}', ${idx})">✏️ Dates</button>` : ''}</div>${isEditingThis ? `<div class="modal-step-edit-box" onclick="event.stopPropagation()"><div class="row-2"><div><div class="mini-lbl">Début</div><input type="date" id="mStepStart_${idx}" value="${escapeHtml(s.start)}" /></div><div><div class="mini-lbl">Fin</div><input type="date" id="mStepEnd_${idx}" value="${escapeHtml(s.end)}" /></div></div><div><div class="mini-lbl">Dépendance</div><select id="mStepDep_${idx}">${depOptionsHtml}</select></div><div class="step-meta-row"><input type="text" id="mStepOwner_${idx}" value="${escapeHtml(s.owner)}" placeholder="Responsable" /><div class="step-btn-group"><button type="button" class="btn-primary btn-xs" onclick="saveModalStepEdit('${p.id}', ${idx})">✓</button><button type="button" class="btn-outline btn-xs" onclick="cancelModalStepEdit('${p.id}')">✕</button></div></div></div>` : ''}</div>`;
     }).join('');
     parkProjectForm();
-    document.getElementById('modalContent').innerHTML = `<div style="display:flex; justify-content:space-between; align-items:start; gap:10px;"><div><div class="badges-row"><span class="badge imp-${p.importance}">${p.importance}</span><span class="badge ${isCollab ? 'badge-shared' : 'badge-solo'}">${isCollab ? '🤝 Collaboratif' : '👤 Solo'}</span>${late ? `<span class="badge badge-late">⏰ Retard</span>` : ''}</div><h2 style="margin-top:6px;">${escapeHtml(p.name)}</h2><p style="font-size:0.85rem; color:var(--ink-soft);">📅 ${formatFr(p.start)} → ${formatFr(p.end)}</p></div><button class="btn-outline" onclick="closeModal()">✕</button></div>${p.details ? `<p style="margin:14px 0; background:var(--surface-muted); padding:12px; border-radius:8px;">${escapeHtml(p.details)}</p>` : ''}<div class="progress-wrap"><div class="progress-head"><span>Avancement</span><span class="mono">${prog}%</span></div><div class="progress-track"><div class="progress-fill" style="width:${prog}%; background:${color};"></div></div></div><div class="modal-steps-list">${stepsHtml || `<p style="font-size:0.82rem; color:var(--ink-soft);">Aucune étape.</p>`}</div>${hist.length ? `<div class="history-box" style="margin-bottom:16px;"><strong>🕒 Historique</strong><ul class="history-list" style="max-height:130px;">${hist.map(h => `<li>• <strong>${escapeHtml(h.date)}</strong> — ${escapeHtml(h.text)}</li>`).join('')}</ul></div>` : ''}<div style="display:flex; justify-content:flex-end; gap:8px; border-top:1px solid var(--line); padding-top:14px; flex-wrap:wrap;">${isCollab ? `<button class="btn-outline" onclick="closeModal(); openFloatingChatForProject('${escapeHtml(getProjectChatKey(p))}');">💬 Messagerie</button>` : ''}${isOwner ? `<button class="btn-outline" onclick="openShareModal('${encodeArg(p.id)}')">Partager</button>` : ''}<button class="btn-outline" onclick="cloneProject(${p.id}); closeModal();">Cloner</button>${isOwner ? `<button class="btn-danger" onclick="deleteProject(${p.id})">Supprimer</button>` : ''}${canEdit ? `<button class="btn-primary" onclick="editProject(${p.id})">Modifier</button>` : ''}</div>`;
+    document.getElementById('modalContent').innerHTML = `<div style="display:flex; justify-content:space-between; align-items:start; gap:10px;"><div><div class="badges-row"><span class="badge imp-${p.importance}">${p.importance}</span><span class="badge ${isCollab ? 'badge-shared' : 'badge-solo'}">${isCollab ? '🤝 Collaboratif' : '👤 Solo'}</span>${late ? `<span class="badge badge-late">⏰ Retard</span>` : ''}</div><h2 style="margin-top:6px;">${escapeHtml(p.name)}</h2><p style="font-size:0.85rem; color:var(--ink-soft);">📅 ${formatFr(p.start)} → ${formatFr(p.end)}</p></div><button class="btn-outline" onclick="closeModal()">✕</button></div>${p.details ? `<p style="margin:14px 0; background:var(--surface-muted); padding:12px; border-radius:8px;">${escapeHtml(p.details)}</p>` : ''}<div class="progress-wrap"><div class="progress-head"><span>Avancement</span><span class="mono">${prog}%</span></div><div class="progress-track"><div class="progress-fill" style="width:${prog}%; background:${color};"></div></div></div><div class="modal-steps-list">${stepsHtml || `<p style="font-size:0.82rem; color:var(--ink-soft);">Aucune étape.</p>`}</div>${hist.length ? `<div class="history-box" style="margin-bottom:16px;"><strong>🕒 Historique</strong><ul class="history-list" style="max-height:130px;">${hist.map(h => `<li>• <strong>${escapeHtml(h.date)}</strong> — ${escapeHtml(h.text)}</li>`).join('')}</ul></div>` : ''}<div style="display:flex; justify-content:flex-end; gap:8px; border-top:1px solid var(--line); padding-top:14px; flex-wrap:wrap;">${doneButtonHtml(p)}${isCollab ? `<button class="btn-outline" onclick="closeModal(); openFloatingChatForProject('${escapeHtml(getProjectChatKey(p))}');">💬 Messagerie</button>` : ''}${isOwner ? `<button class="btn-outline" onclick="openShareModal('${encodeArg(p.id)}')">Partager</button>` : ''}<button class="btn-outline" onclick="cloneProject(${p.id}); closeModal();">Cloner</button>${isOwner ? `<button class="btn-danger" onclick="deleteProject(${p.id})">Supprimer</button>` : ''}${canEdit ? `<button class="btn-primary" onclick="editProject(${p.id})">Modifier</button>` : ''}</div>`;
     document.getElementById('detailModal').classList.add('open');
   };
 
@@ -2593,7 +2615,7 @@ window.removeShareMember = async function(rawId, rawEmail) {
         for (const raw of list) {
           if (!raw?.name) continue;
           const pStart = raw.start || toIso(new Date()), pEnd = raw.end || pStart;
-          await persistProject({ id: raw.id ? Number(raw.id) : Date.now() + count, name: String(raw.name).trim(), importance: ["Critique", "Haute", "Normale", "Basse"].includes(raw.importance) ? raw.importance : "Normale", isCollaborative: Boolean(raw.isCollaborative), start: pStart, end: pEnd, details: String(raw.details || "").trim(), steps: Array.isArray(raw.steps) ? raw.steps.map((s, idx) => normalizeStep(s, pStart, pEnd, idx)).filter(s => s.text) : [], sharedWith: raw.sharedWith || [], sharedEditors: raw.sharedEditors || [], history: raw.history?.length ? raw.history : addHistoryEntry({}, `Importé : ${raw.name}`) }, currentUser.uid);
+          await persistProject({ id: raw.id ? Number(raw.id) : Date.now() + count, name: String(raw.name).trim(), importance: ["Critique", "Haute", "Normale", "Basse"].includes(raw.importance) ? raw.importance : "Normale", isCollaborative: Boolean(raw.isCollaborative), start: pStart, end: pEnd, details: String(raw.details || "").trim(), done: Boolean(raw.done), steps: Array.isArray(raw.steps) ? raw.steps.map((s, idx) => normalizeStep(s, pStart, pEnd, idx)).filter(s => s.text) : [], sharedWith: raw.sharedWith || [], sharedEditors: raw.sharedEditors || [], history: raw.history?.length ? raw.history : addHistoryEntry({}, `Importé : ${raw.name}`) }, currentUser.uid);
           count++;
         }
         alert(`${count} projet(s) importé(s) !`);
