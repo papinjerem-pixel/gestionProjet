@@ -1434,7 +1434,8 @@
     addDoc,
     deleteDoc,
     getDocs,
-    onSnapshot
+    onSnapshot,
+    runTransaction
   } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
   const firebaseConfig = {
@@ -1470,6 +1471,7 @@ const sharedDocsByOwner = new Map();
   let templates = [];
   let projectScope = "solo";
   let draftSteps = [];
+  let editBase = null;
   let editingDraftStepIdx = null;
   let modalEditingStep = null;
   let draggedDraftIdx = null;
@@ -1546,6 +1548,7 @@ const sharedDocsByOwner = new Map();
     const lastReadIso = chatLastRead[key] || "";
     const myEmail = (currentUser.email || "").toLowerCase();
     return msgs.filter(m => {
+      if (m.stepId) return false;
       const fromMe = myEmail && (m.authorEmail || "").toLowerCase() === myEmail;
       if (fromMe) return false;
       const createdAt = m.createdAt || "";
@@ -1559,14 +1562,13 @@ const sharedDocsByOwner = new Map();
 
   function syncChatListenersForCollabProjects() {
     if (!currentUser) return;
-    const collabList = getCollaborativeProjects();
-    const activeKeys = new Set(collabList.map(p => getProjectChatKey(p)));
+    const activeKeys = new Set(projects.map(p => getProjectChatKey(p)));
 
     for (const [key, unsub] of chatListenersByKey.entries()) {
       if (!activeKeys.has(key)) { unsub(); chatListenersByKey.delete(key); chatDocsByProject.delete(key); }
     }
 
-    for (const p of collabList) {
+    for (const p of projects) {
       const key = getProjectChatKey(p);
       if (chatListenersByKey.has(key)) continue;
       const ownerUid = p._ownerUid || currentUser.uid;
@@ -1577,6 +1579,7 @@ const sharedDocsByOwner = new Map();
         if (floatingChatOpen && floatingChatSelectedKey === key) markProjectChatAsRead(p, false);
         updateFloatingChatUI();
         renderAll();
+        if (!document.getElementById('modalContent').contains(document.activeElement)) refreshProjectModal(p.id);
       }, (err) => console.error(`Erreur Firestore messages (${key}) :`, err.code, err.message));
       chatListenersByKey.set(key, unsub);
     }
@@ -1719,7 +1722,7 @@ window.refreshSharedProjects = refreshSharedProjects;
     const activeProj = collabList.find(p => getProjectChatKey(p) === floatingChatSelectedKey) || collabList[0];
     if (subEl) subEl.textContent = `Projet : ${activeProj.name}`;
     markProjectChatAsRead(activeProj, true);
-    const msgs = chatDocsByProject.get(getProjectChatKey(activeProj)) || [];
+    const msgs = (chatDocsByProject.get(getProjectChatKey(activeProj)) || []).filter(m => !m.stepId);
     if (!msgs.length) {
       listEl.innerHTML = `<div style="font-size:0.78rem; color:var(--ink-soft); text-align:center; padding:18px 8px;">Aucun message sur ce projet pour l'instant.</div>`;
       return;
@@ -1800,7 +1803,7 @@ window.openProjectFormModal = function() {
   showProjectFormModal();
 };
 
-  function ensureStepId(step, fallbackIdx = 0) { return step.id ? String(step.id) : `step_${fallbackIdx}_${Math.random().toString(36).slice(2, 7)}`; }
+  function ensureStepId(step, fallbackIdx = 0) { return step.id ? String(step.id) : `step_legacy_${fallbackIdx}`; }
 
   function normalizeStep(s, fallbackStart = "", fallbackEnd = "", idx = 0) {
     const start = s.start || s.due || fallbackStart || "";
@@ -2120,6 +2123,79 @@ window.openProjectFormModal = function() {
     try { await write; } catch (err) { failed(err); throw err; }
 }
 
+  // Relit la version enregistrée juste avant d'écrire, pour ne rien écraser
+  async function updateProject(p, mutate) {
+    if (!currentUser || !p) return false;
+    const ownerUid = p._ownerUid || currentUser.uid, docId = String(p._docId || p.id);
+    const ref = doc(db, "users", ownerUid, "projects", docId);
+    let next;
+    isSyncing = true; updateSyncBadge();
+    try {
+      await runTransaction(db, async tx => {
+        const snap = await tx.get(ref);
+        if (!snap.exists()) throw { code: "not-found" };
+        const data = snap.data();
+        const latest = { ...data, steps: (data.steps || []).map((st, i) => normalizeStep(st, data.start, data.end, i)) };
+        next = stripInternalFields(mutate(latest));
+        next.sharedWith = normEmails(next.sharedWith);
+        next.sharedEditors = normEmails(next.sharedEditors);
+        tx.set(ref, next);
+      });
+    } catch (err) {
+      isSyncing = false; updateSyncBadge();
+      if (err.code === "conflict") throw err;
+      console.error("Erreur de mise à jour :", err.code, err.message);
+      const reason = err.code === "not-found" ? "Ce projet a été supprimé entre-temps."
+        : err.code === "permission-denied" ? "Vous n'avez pas les droits nécessaires."
+        : err.code === "blocked" ? "Une étape dont celle-ci dépend n'est pas clôturée."
+        : "Vérifiez votre connexion puis réessayez.";
+      alert("La modification n'est pas sauvegardée. " + reason);
+      return false;
+    }
+    isSyncing = false; updateSyncBadge();
+    const list = ownerUid === currentUser.uid ? ownProjects : sharedProjects;
+    const i = list.findIndex(x => String(x._docId) === docId);
+    if (i >= 0) { list[i] = { ...next, _ownerUid: ownerUid, _docId: docId }; mergeProjectsList(); }
+    return true;
+  }
+
+  // base : projet à l'ouverture du formulaire ; mine : ma saisie ; theirs : version enregistrée
+  function mergeEdit(base, mine, theirs, force) {
+    const conflicts = [];
+    const same = (a, b) => JSON.stringify(a ?? "") === JSON.stringify(b ?? "");
+    const pick = (label, b, m, t) => {
+      if (same(m, b)) return t;
+      if (!same(t, b) && !same(t, m)) conflicts.push(label);
+      return m;
+    };
+    const out = { ...theirs };
+    const labels = { name: "nom", importance: "priorité", isCollaborative: "mode collaboratif", start: "date de début", end: "date de fin", details: "description" };
+    for (const [key, label] of Object.entries(labels)) out[key] = pick(label, base[key], mine[key], theirs[key]);
+    const stepKeys = ["text", "start", "end", "owner", "dependsOn", "done"];
+    const byId = list => new Map(list.map(st => [String(st.id), st]));
+    const B = byId(base.steps), M = byId(mine.steps), T = byId(theirs.steps);
+    const changed = (a, b) => stepKeys.some(k => !same(a[k], b[k]));
+    const steps = [];
+    for (const m of mine.steps) {
+      const b = B.get(String(m.id)), t = T.get(String(m.id));
+      if (!b) { steps.push(m); continue; }
+      if (!t) { if (changed(m, b)) { conflicts.push(`étape supprimée « ${b.text} »`); steps.push(m); } continue; }
+      const merged = { ...t };
+      for (const k of stepKeys) merged[k] = pick(`étape « ${b.text} »`, b[k], m[k], t[k]);
+      merged.due = merged.end;
+      steps.push(merged);
+    }
+    for (const t of theirs.steps) {
+      if (M.has(String(t.id))) continue;
+      const b = B.get(String(t.id));
+      if (!b) steps.push(t);
+      else if (changed(t, b)) conflicts.push(`étape modifiée « ${b.text} »`);
+    }
+    out.steps = steps;
+    if (conflicts.length && !force) throw { code: "conflict", fields: Array.from(new Set(conflicts)) };
+    return out;
+  }
+
   function positionGanttTooltip(clientX, clientY) {
     const tt = document.getElementById("ganttStepTooltip");
     if (!tt || tt.style.display === "none") return;
@@ -2259,7 +2335,19 @@ window.openProjectFormModal = function() {
       sharedWith: existing?.sharedWith || [], sharedEditors: existing?.sharedEditors || [],
       history: addHistoryEntry(existing || {}, isEdit ? `Projet modifié (${name})` : `Projet créé (${name})`)
     };
-    await persistProject(payload, existing?._ownerUid || currentUser.uid);
+    if (isEdit) {
+      if (!existing || !editBase) { alert("Ce projet n'existe plus."); return; }
+      const save = force => updateProject(existing, latest => ({ ...mergeEdit(editBase, payload, latest, force), history: addHistoryEntry(latest, `Projet modifié (${name})`) }));
+      let saved;
+      try { saved = await save(false); }
+      catch (err) {
+        if (!confirm(`Quelqu'un a modifié ce projet pendant votre saisie : ${err.fields.join(", ")}.\n\nOK : enregistrer votre version pour ces éléments.\nAnnuler : revenir au formulaire sans enregistrer.`)) return;
+        saved = await save(true);
+      }
+      if (!saved) return;
+    } else {
+      await persistProject(payload, currentUser.uid);
+    }
     if (isCollaborative && projectScope !== "collab") switchProjectScope("collab");
     closeModal();
     resetForm();
@@ -2285,6 +2373,7 @@ window.openProjectFormModal = function() {
     if (document.getElementById('pIsCollab')) document.getElementById('pIsCollab').checked = isCollaborativeProject(p);
     document.getElementById('pStart').value = p.start; document.getElementById('pEnd').value = p.end; document.getElementById('pDetails').value = p.details || '';
     draftSteps = (p.steps || []).map((s, idx) => normalizeStep(s, p.start, p.end, idx));
+    editBase = JSON.parse(JSON.stringify({ ...p, details: p.details || "", isCollaborative: isCollaborativeProject(p), steps: draftSteps }));
     ["stepInput", "stepStart", "stepEnd", "stepOwner"].forEach(id => document.getElementById(id).value = "");
     syncStepEditorButton(); syncStepDefaultDates(); syncDependencySelect(); renderDraftSteps();
     document.getElementById('formTitle').textContent = "✏️ Modifier le Projet"; document.getElementById('btnCancelEdit').style.display = "inline-flex";
@@ -2358,10 +2447,11 @@ window.addShareMember = async function(e, rawId) {
   const role = document.getElementById("shareRoleInput").value;
   if (!email) return;
   if (!(await emailExistsInUsers(email))) { alert("L'adresse e-mail entrée n'appartient à aucun utilisateur du site."); return; }
-  const viewers = normEmails([...(p.sharedWith || []), email]);
-  const editors = new Set(normEmails(p.sharedEditors));
-  if (role === "editor") editors.add(email); else editors.delete(email);
-  await persistProject({ ...p, isCollaborative: true, sharedWith: viewers, sharedEditors: Array.from(editors), history: addHistoryEntry(p, `Partagé avec ${email}`) }, p._ownerUid || currentUser.uid);
+  await updateProject(p, latest => {
+    const nextEditors = new Set(normEmails(latest.sharedEditors));
+    if (role === "editor") nextEditors.add(email); else nextEditors.delete(email);
+    return { ...latest, isCollaborative: true, sharedWith: normEmails([...(latest.sharedWith || []), email]), sharedEditors: Array.from(nextEditors), history: addHistoryEntry(latest, `Partagé avec ${email}`) };
+  });
   openShareModal(projId);
 };
 
@@ -2369,16 +2459,18 @@ window.removeShareMember = async function(rawId, rawEmail) {
   const projId = decodeURIComponent(String(rawId));
   const email = normEmail(decodeURIComponent(rawEmail));
   const p = projects.find(x => String(x.id) === projId); if (!p) return;
-  const viewers = normEmails(p.sharedWith).filter(em => em !== email);
-  const editors = normEmails(p.sharedEditors).filter(em => em !== email);
-  await persistProject({ ...p, isCollaborative: viewers.length > 0 || editors.length > 0, sharedWith: viewers, sharedEditors: editors, history: addHistoryEntry(p, `Accès retiré à ${email}`) }, p._ownerUid || currentUser.uid);
+  await updateProject(p, latest => {
+    const viewers = normEmails(latest.sharedWith).filter(em => em !== email);
+    const editors = normEmails(latest.sharedEditors).filter(em => em !== email);
+    return { ...latest, isCollaborative: viewers.length > 0 || editors.length > 0, sharedWith: viewers, sharedEditors: editors, history: addHistoryEntry(latest, `Accès retiré à ${email}`) };
+  });
   openShareModal(projId);
 };
 
   window.resetForm = function() {
     document.getElementById('projectForm').reset(); document.getElementById('editId').value = '';
     if (document.getElementById('pIsCollab')) document.getElementById('pIsCollab').checked = false;
-    editingDraftStepIdx = null; draftSteps = []; setDefaultDates();
+    editingDraftStepIdx = null; editBase = null; draftSteps = []; setDefaultDates();
     syncStepEditorButton(); syncStepDefaultDates(); syncDependencySelect(); renderDraftSteps();
     document.getElementById('formTitle').textContent = "➕ Nouveau Projet"; document.getElementById('btnCancelEdit').style.display = "none";
   };
@@ -2391,7 +2483,7 @@ window.removeShareMember = async function(rawId, rawEmail) {
     const p = projects.find(x => String(x.id) === id); if (!p || (p.steps || []).length) return;
     if (!canEditProject(p)) { alert("Ce projet est partagé en lecture seule."); return; }
     const done = !p.done;
-    await persistProject({ ...p, done, history: addHistoryEntry(p, done ? "Projet terminé" : "Projet rouvert") }, p._ownerUid || currentUser.uid);
+    await updateProject(p, latest => ({ ...latest, done, history: addHistoryEntry(latest, done ? "Projet terminé" : "Projet rouvert") }));
     if (document.getElementById('detailModal').classList.contains('open')) openProjectModal(id);
   };
 
@@ -2413,10 +2505,15 @@ window.removeShareMember = async function(rawId, rawEmail) {
     const p = projects.find(x => String(x.id) === String(projId));
     if (!currentUser || !p) return false;
     if (!canEditProject(p)) { alert("Ce projet est partagé en lecture seule."); return false; }
-    const steps = p.steps.map(s => String(s.id) === String(stepId) ? { ...s, ...changes } : s);
-    await persistProject({ ...p, steps, history: addHistoryEntry(p, message) }, p._ownerUid || currentUser.uid);
+    const saved = await updateProject(p, latest => {
+      const idx = latest.steps.findIndex(s => String(s.id) === String(stepId));
+      if (idx < 0) throw { code: "not-found" };
+      if (changes.done && getBlockingDependency(latest.steps, idx)) throw { code: "blocked" };
+      const steps = latest.steps.map((s, i) => i === idx ? { ...s, ...changes } : s);
+      return { ...latest, steps, history: addHistoryEntry(latest, message) };
+    });
     refreshProjectModal(projId);
-    return true;
+    return saved;
   }
 
   function refreshProjectModal(projId) {
@@ -2446,18 +2543,34 @@ window.removeShareMember = async function(rawId, rawEmail) {
 
   window.addComment = async function(e, rawProj, rawStep) {
     e.preventDefault();
-    const { projId, stepId, step } = findStep(rawProj, rawStep); if (!step) return;
-    const text = e.target.querySelector('input').value.trim(); if (!text) return;
-    const comment = { date: new Date().toLocaleDateString("fr-FR"), author: currentUser.displayName || currentUser.email, text };
-    await updateStep(projId, stepId, { comments: [...(step.comments || []), comment] }, `Commentaire sur "${step.text}"`);
+    const { projId, stepId, p, step } = findStep(rawProj, rawStep); if (!currentUser || !step) return;
+    const input = e.target.querySelector('input'), text = input.value.trim(); if (!text) return;
+    const now = new Date();
+    try {
+      input.value = "";
+      await addDoc(collection(db, "users", p._ownerUid || currentUser.uid, "projects", String(p._docId || p.id), "messages"), {
+        text, stepId, authorEmail: currentUser.email || "", authorName: currentUser.displayName || currentUser.email, createdAt: now.toISOString(), createdAtLabel: now.toLocaleDateString("fr-FR")
+      });
+      openProjectModal(projId);
+    } catch (err) {
+      input.value = text;
+      console.error("Erreur commentaire :", err.code, err.message);
+      alert("Impossible d'ajouter le commentaire. Vérifiez les règles Firestore sur messages.");
+    }
   };
+
+  function getStepComments(p, s) {
+    const posted = (chatDocsByProject.get(getProjectChatKey(p)) || []).filter(m => String(m.stepId || "") === String(s.id))
+      .map(m => ({ author: m.authorName || m.authorEmail, date: m.createdAtLabel, text: m.text }));
+    return [...(s.comments || []), ...posted];
+  }
 
   function linkify(text) { return escapeHtml(text).replace(/https?:\/\/[^\s<]+/g, url => `<a href="${url}" target="_blank" rel="noopener noreferrer">${url}</a>`); }
 
   function stepExtrasHtml(p, s, canEdit) {
-    const args = `'${encodeArg(p.id)}', '${encodeArg(s.id)}'`, comments = s.comments || [], open = openComments.has(`${p.id}|${s.id}`);
+    const args = `'${encodeArg(p.id)}', '${encodeArg(s.id)}'`, comments = getStepComments(p, s), open = openComments.has(`${p.id}|${s.id}`);
     const list = comments.map(c => `<div class="chat-msg"><div class="chat-msg-meta"><span>${escapeHtml(c.author)}</span><span>${escapeHtml(c.date)}</span></div>${linkify(c.text)}</div>`).join('');
-    return `<div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:6px; align-items:center;">${s.waiting && !s.done ? `<span class="badge badge-wait">⏸ En attente : ${escapeHtml(s.waiting)}</span>` : ''}${canEdit && !s.done ? `<button type="button" class="btn-outline btn-xs" onclick="toggleWaiting(${args})">${s.waiting ? '▶ Reprendre' : '⏸ Attente'}</button>` : ''}<button type="button" class="btn-outline btn-xs" onclick="toggleComments(${args})">💬 ${comments.length}</button></div>${open ? `<div class="modal-step-edit-box">${list || '<span class="step-tag">Aucun commentaire.</span>'}${canEdit ? `<form class="step-meta-row" onsubmit="addComment(event, ${args})"><input type="text" placeholder="Décision, note ou lien https://..." required /><button type="submit" class="btn-primary btn-xs">Ajouter</button></form>` : ''}</div>` : ''}`;
+    return `<div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:6px; align-items:center;">${s.waiting && !s.done ? `<span class="badge badge-wait">⏸ En attente : ${escapeHtml(s.waiting)}</span>` : ''}${canEdit && !s.done ? `<button type="button" class="btn-outline btn-xs" onclick="toggleWaiting(${args})">${s.waiting ? '▶ Reprendre' : '⏸ Attente'}</button>` : ''}<button type="button" class="btn-outline btn-xs" onclick="toggleComments(${args})">💬 ${comments.length}</button></div>${open ? `<div class="modal-step-edit-box">${list || '<span class="step-tag">Aucun commentaire.</span>'}<form class="step-meta-row" onsubmit="addComment(event, ${args})"><input type="text" placeholder="Décision, note ou lien https://..." required /><button type="submit" class="btn-primary btn-xs">Ajouter</button></form></div>` : ''}`;
   }
 
   window.addQuickStep = async function(e, rawProj) {
@@ -2467,7 +2580,7 @@ window.removeShareMember = async function(rawId, rawEmail) {
     const text = document.getElementById('quickText').value.trim(); if (!text) return;
     const today = toIso(new Date()), end = document.getElementById('quickEnd').value || (p.end > today ? p.end : today);
     const step = normalizeStep({ id: `step_${Date.now()}`, text, start: end < today ? end : today, end, owner: document.getElementById('quickOwner').value }, p.start, p.end);
-    await persistProject({ ...p, done: false, steps: [...p.steps, step], history: addHistoryEntry(p, `Étape ajoutée : "${text}"`) }, p._ownerUid || currentUser.uid);
+    if (!(await updateProject(p, latest => ({ ...latest, done: false, steps: [...latest.steps, step], history: addHistoryEntry(latest, `Étape ajoutée : "${text}"`) })))) return;
     refreshProjectModal(projId);
   };
 
@@ -2494,7 +2607,7 @@ window.removeShareMember = async function(rawId, rawEmail) {
     } catch { alert("Impossible d'enregistrer le modèle."); }
   };
 
-  window.startModalStepEdit = (projId, stepIdx) => { modalEditingStep = { projId: String(projId), stepIdx: Number(stepIdx) }; openProjectModal(projId); };
+  window.startModalStepEdit = (projId, stepIdx) => { const base = projects.find(x => String(x.id) === String(projId))?.steps?.[stepIdx]; modalEditingStep = { projId: String(projId), stepIdx: Number(stepIdx), base: base && { ...base } }; openProjectModal(projId); };
   window.cancelModalStepEdit = projId => { modalEditingStep = null; openProjectModal(projId); };
 
   window.saveModalStepEdit = async function(projId, stepIdx) {
@@ -2504,12 +2617,13 @@ window.removeShareMember = async function(rawId, rawEmail) {
     const startVal = document.getElementById(`mStepStart_${stepIdx}`)?.value || "", endVal = document.getElementById(`mStepEnd_${stepIdx}`)?.value || startVal;
     const ownerVal = (document.getElementById(`mStepOwner_${stepIdx}`)?.value || "").trim(), depVal = document.getElementById(`mStepDep_${stepIdx}`)?.value || "";
     if (startVal && endVal && endVal < startVal) { alert("La date de fin de l'étape doit être postérieure ou égale à sa date de début."); return; }
-    const currentStep = normalizeStep(p.steps[stepIdx], p.start, p.end, stepIdx);
-    p.steps[stepIdx] = { ...currentStep, start: startVal, end: endVal, due: endVal, owner: ownerVal, dependsOn: depVal };
-    p.history = addHistoryEntry(p, `Étape "${currentStep.text}" mise à jour`);
+    const base = modalEditingStep?.base || p.steps[stepIdx];
+    const form = { start: startVal, end: endVal, owner: ownerVal, dependsOn: depVal };
+    const changes = Object.fromEntries(Object.entries(form).filter(([k, v]) => v !== String(base[k] || "")));
+    if ("end" in changes) changes.due = changes.end;
     modalEditingStep = null;
-    await persistProject(p, p._ownerUid || currentUser.uid);
-    if (document.getElementById('detailModal').classList.contains('open')) openProjectModal(projId);
+    if (!Object.keys(changes).length) { openProjectModal(projId); return; }
+    await updateStep(projId, base.id, changes, `Étape "${base.text}" mise à jour`);
   };
 
   window.toggleGanttExpand = projId => { hideGanttStepTooltip(); const k = String(projId); expandedGanttProjects.has(k) ? expandedGanttProjects.delete(k) : expandedGanttProjects.add(k); renderGantt(); };
