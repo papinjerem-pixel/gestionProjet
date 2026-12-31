@@ -1032,7 +1032,10 @@
       .gantt-table { zoom: 0.72; }
       .gantt-row { break-inside: avoid; }
     }
-    .pm-note { font-size: 0.84rem; color: var(--ink-muted); margin: 8px 0; }
+    .pm-meeting { cursor: pointer; }
+    .pm-meeting:hover, .pm-meeting:focus-visible { border-color: var(--cobalt); }
+    .pm-actions { margin: 4px 0 10px 18px; font-size: 0.84rem; }
+  .pm-note { font-size: 0.84rem; color: var(--ink-muted); margin: 8px 0; }
     .pm-table { width: 100%; border-collapse: collapse; font-size: 0.8rem; }
     .pm-table th, .pm-table td { border: 1px solid var(--line); padding: 7px; text-align: center; }
     .pm-report { margin-bottom: 10px; font-size: 0.83rem; }
@@ -2956,15 +2959,10 @@ window.removeShareMember = async function(rawId, rawEmail) {
   window.addActionRow = button => { const row = button.previousElementSibling.querySelector(".action-row").cloneNode(true); row.querySelectorAll("input").forEach(i => i.value = ""); button.previousElementSibling.appendChild(row); };
   window.addMinutes = (e, id) => { e.preventDefault(); const f = e.target;
     const meeting = { id: uid("cr"), date: field(f, "date"), title: field(f, "title"), attendees: field(f, "attendees"), notes: field(f, "notes") };
-    const actions = Array.from(f.querySelectorAll(".action-row")).map(row => {
-      const [text, owner, end] = Array.from(row.querySelectorAll("input")).map(i => i.value.trim());
-      return text ? { text, owner, end } : null;
-    }).filter(Boolean);
+    const actions = readActions(f);
     changeProject(id, `Compte rendu "${meeting.title}" (${actions.length} action(s))`, p => {
-      const added = actions.map(a => { const end = a.end || addWorkDays(meeting.date, 5);
-        return normalizeStep({ id: uid("step"), text: a.text, owner: a.owner, start: meeting.date < end ? meeting.date : end, end }, p.start, p.end); });
-      const end = added.reduce((max, s) => s.end > max ? s.end : max, p.end);
-      return { ...p, end, done: added.length ? false : Boolean(p.done), steps: [...p.steps, ...added], minutes: [{ ...meeting, actions: added.map(s => s.text) }, ...(p.minutes || [])] };
+      const { added, project } = addActionSteps(p, meeting.date, actions);
+      return { ...project, minutes: [{ ...meeting, actions: added.map(s => s.text) }, ...(p.minutes || [])] };
     });
   };
   window.postponeStep = (rawProj, rawStep) => {
@@ -2973,8 +2971,61 @@ window.removeShareMember = async function(rawId, rawEmail) {
     updateStep(projId, step.id, { end, due: end }, `Étape "${step.text}" décalée de 5 jours ouvrés`);
   };
 
-  function minutesHtml(m) {
-    return `<div class="chat-msg"><div class="chat-msg-meta"><strong>${escapeHtml(m.title)}</strong><span>${formatFr(m.date)}</span></div>${m.attendees ? `<div class="step-tag">Présents : ${escapeHtml(m.attendees)}</div>` : ""}<div style="white-space:pre-wrap;">${escapeHtml(m.notes)}</div>${m.actions?.length ? `<div class="step-tag">Actions : ${m.actions.map(escapeHtml).join(" · ")}</div>` : ""}</div>`;
+  // Lecture puis modification d'un compte rendu
+  window.openMinutes = (rawProj, rawId, editing = false) => {
+    const projId = decodeURIComponent(rawProj), meetingId = decodeURIComponent(rawId);
+    const p = projects.find(x => String(x.id) === projId), m = p?.minutes?.find(x => x.id === meetingId);
+    if (!m) return;
+    const canEdit = canEditProject(p), args = `'${encodeArg(projId)}', '${encodeArg(meetingId)}'`;
+    const head = `<div class="panel-head"><div><h2>${editing ? "✏️ Modifier le compte rendu" : escapeHtml(m.title)}</h2><div class="step-tag">${escapeHtml(p.name)} · ${formatFr(m.date)}</div></div><button type="button" class="btn-outline" onclick="closeModal()">✕</button></div>`;
+    const actions = m.actions?.length ? `<label>Actions déjà créées</label><ul class="pm-actions">${m.actions.map(text => { const step = p.steps.find(st => st.text === text); return `<li>${step?.done ? "✅ " : ""}${escapeHtml(text)}${step ? ` <span class="step-tag">${step.owner ? `${escapeHtml(step.owner)} · ` : ""}échéance ${formatFr(step.end)}</span>` : ""}</li>`; }).join("")}</ul>` : "";
+    const view = `${m.attendees ? `<p class="pm-note"><strong>Présents :</strong> ${escapeHtml(m.attendees)}</p>` : ""}<p class="pm-note" style="white-space:pre-wrap;">${linkify(m.notes || "")}</p>${actions}<div style="display:flex; gap:8px; justify-content:flex-end; margin-top:12px;"><button type="button" class="btn-outline" onclick="openProjectTab('${encodeArg(projId)}', 'steps')">Voir les étapes du projet</button>${canEdit ? `<button type="button" class="btn-primary" onclick="openMinutes(${args}, true)">✏️ Modifier</button>` : ""}</div>`;
+    const form = `<form onsubmit="saveMinutes(event, ${args})"><div class="row-2 form-group"><input type="date" name="date" value="${escapeHtml(m.date)}" required /><input name="title" value="${escapeHtml(m.title)}" required /></div><div class="form-group"><input name="attendees" placeholder="Participants" value="${escapeHtml(m.attendees || "")}" /></div><div class="form-group"><textarea name="notes" rows="8" required>${escapeHtml(m.notes || "")}</textarea></div>${actions}<div class="mini-lbl">Ajouter des actions (les existantes se modifient dans les étapes)</div><div><div class="action-row"><input placeholder="Action" /><input list="ownersList" placeholder="Responsable" /><input type="date" title="Échéance" /></div></div><button type="button" class="btn-outline btn-xs" onclick="addActionRow(this)">+ Action</button><div style="display:flex; gap:8px; justify-content:flex-end; margin-top:12px;"><button type="button" class="btn-outline" onclick="openMinutes(${args})">Annuler</button><button type="submit" class="btn-primary">Enregistrer</button></div></form>`;
+    parkProjectForm();
+    const box = document.getElementById("modalContent");
+    delete box.dataset.projectId;
+    box.innerHTML = head + (editing ? form : view);
+    editedMeeting = editing ? { ...m } : null;
+    document.getElementById("detailModal").classList.add("open");
+  };
+
+  let editedMeeting = null;
+
+  function readActions(form) {
+    return Array.from(form.querySelectorAll(".action-row")).map(row => {
+      const [text, owner, end] = Array.from(row.querySelectorAll("input")).map(i => i.value.trim());
+      return text ? { text, owner, end } : null;
+    }).filter(Boolean);
+  }
+
+  // Les actions d'une réunion deviennent des étapes du projet
+  function addActionSteps(p, date, actions) {
+    const added = actions.map(a => { const end = a.end || addWorkDays(date, 5);
+      return normalizeStep({ id: uid("step"), text: a.text, owner: a.owner, start: date < end ? date : end, end }, p.start, p.end); });
+    const end = added.reduce((max, s) => s.end > max ? s.end : max, p.end);
+    return { added, project: { ...p, end, done: added.length ? false : Boolean(p.done), steps: [...p.steps, ...added] } };
+  }
+
+  window.saveMinutes = async (e, rawProj, rawId) => {
+    e.preventDefault();
+    const f = e.target, projId = decodeURIComponent(rawProj), meetingId = decodeURIComponent(rawId);
+    const p = projects.find(x => String(x.id) === projId), base = editedMeeting;
+    if (!p || !base || !canEditProject(p)) return;
+    const changes = Object.fromEntries(["date", "title", "attendees", "notes"].map(k => [k, field(f, k)]).filter(([k, v]) => v !== String(base[k] || "").trim()));
+    const actions = readActions(f);
+    if (!Object.keys(changes).length && !actions.length) { openMinutes(rawProj, rawId); return; }
+    const ok = await updateProject(p, latest => {
+      const current = (latest.minutes || []).find(x => x.id === meetingId);
+      if (!current) throw { code: "not-found" };
+      const { added, project } = addActionSteps(latest, changes.date || current.date, actions);
+      const meeting = { ...current, ...changes, actions: [...(current.actions || []), ...added.map(s => s.text)] };
+      return { ...project, minutes: latest.minutes.map(x => x.id === meetingId ? meeting : x), history: addHistoryEntry(latest, `Compte rendu "${meeting.title}" modifié`) };
+    });
+    if (ok) openMinutes(rawProj, rawId);
+  };
+
+  function minutesHtml(m, p) {
+    return `<div class="chat-msg pm-meeting" role="button" tabindex="0" title="Ouvrir le compte rendu" onclick="openMinutes('${encodeArg(p.id)}', '${encodeArg(m.id)}')" onkeydown="if(event.key==='Enter')this.click()"><div class="chat-msg-meta"><strong>${escapeHtml(m.title)}</strong><span>${formatFr(m.date)}</span></div>${m.attendees ? `<div class="step-tag">Présents : ${escapeHtml(m.attendees)}</div>` : ""}<div style="white-space:pre-wrap;">${escapeHtml(m.notes)}</div>${m.actions?.length ? `<div class="step-tag">Actions : ${m.actions.map(escapeHtml).join(" · ")}</div>` : ""}</div>`;
   }
   function riskHtml(p, r, withProject) {
     return `<div class="dash-item ${!r.closed && r.severity === "Forte" ? "late-step" : ""}" ${withProject ? `onclick="openProjectTab('${encodeArg(p.id)}', 'risks')"` : ""}><div><div class="dash-item-title">${r.closed ? "✓ " : ""}${escapeHtml(r.text)}</div><div class="dash-item-meta">${withProject ? `${escapeHtml(p.name)} · ` : ""}${escapeHtml(r.type)} · gravité ${escapeHtml(r.severity)}${r.owner ? ` · ${escapeHtml(r.owner)}` : ""}${r.action ? ` · Action : ${escapeHtml(r.action)}` : ""}</div></div>${!withProject && canEditProject(p) ? `<button type="button" class="btn-outline btn-xs" onclick="toggleRisk('${encodeArg(p.id)}', '${escapeHtml(r.id)}')">${r.closed ? "Rouvrir" : "Clore"}</button>` : ""}</div>`;
@@ -3003,7 +3054,7 @@ window.removeShareMember = async function(rawId, rawEmail) {
       <label>Planning initial et réel</label>${base ? `<p class="pm-note">Référence du ${formatFr(base.date)} : fin prévue le ${formatFr(base.end)}, fin actuelle le ${formatFr(p.end)} (<strong>${slipText(base.end, p.end)}</strong>)</p><div class="steps-draft">${slips}</div>` : `<p class="pm-note">Aucune référence enregistrée pour ce projet.</p>`}${canEdit ? `<button type="button" class="btn-outline" onclick="freezeBaseline('${id}')">📌 Figer le planning actuel</button>` : ""}</div>`;
     const risks = `<div data-pane="risks"><div class="dash-list">${(p.risks || []).map(r => riskHtml(p, r, false)).join("") || `<p class="pm-note">Aucun risque ni problème.</p>`}</div>${canEdit ? `<form class="step-editor" style="margin-top:10px;" onsubmit="addRisk(event, '${id}')"><div class="row-2"><select name="type"><option>Risque</option><option>Problème</option></select><select name="severity"><option>Faible</option><option selected>Moyenne</option><option>Forte</option></select></div><input name="text" placeholder="Description" required /><input name="owner" list="ownersList" placeholder="Responsable" /><input name="action" placeholder="Action prévue" /><button type="submit" class="btn-primary">Ajouter</button></form>` : ""}</div>`;
     const actionRow = `<div class="action-row"><input placeholder="Action" /><input list="ownersList" placeholder="Responsable" /><input type="date" title="Échéance" /></div>`;
-    const meet = `<div data-pane="meet">${canEdit ? `<form class="step-editor" onsubmit="addMinutes(event, '${id}')"><div class="row-2"><input type="date" name="date" value="${toIso(new Date())}" required /><input name="title" placeholder="Objet de la réunion" required /></div><input name="attendees" placeholder="Participants" /><textarea name="notes" rows="3" placeholder="Décisions et points abordés" required></textarea><div class="mini-lbl">Actions : elles deviennent des étapes (sans date : 5 jours ouvrés)</div><div>${actionRow}</div><button type="button" class="btn-outline btn-xs" onclick="addActionRow(this)">+ Action</button><button type="submit" class="btn-primary">Enregistrer le compte rendu</button></form>` : ""}<div class="dash-list">${(p.minutes || []).map(minutesHtml).join("") || `<p class="pm-note">Aucun compte rendu.</p>`}</div></div>`;
+    const meet = `<div data-pane="meet">${canEdit ? `<form class="step-editor" onsubmit="addMinutes(event, '${id}')"><div class="row-2"><input type="date" name="date" value="${toIso(new Date())}" required /><input name="title" placeholder="Objet de la réunion" required /></div><input name="attendees" placeholder="Participants" /><textarea name="notes" rows="3" placeholder="Décisions et points abordés" required></textarea><div class="mini-lbl">Actions : elles deviennent des étapes (sans date : 5 jours ouvrés)</div><div>${actionRow}</div><button type="button" class="btn-outline btn-xs" onclick="addActionRow(this)">+ Action</button><button type="submit" class="btn-primary">Enregistrer le compte rendu</button></form>` : ""}<div class="dash-list">${(p.minutes || []).map(m => minutesHtml(m, p)).join("") || `<p class="pm-note">Aucun compte rendu.</p>`}</div></div>`;
     stepsPane.insertAdjacentHTML("afterend", follow + risks + meet);
     stepsPane.insertAdjacentHTML("beforebegin", `<div class="view-tabs" style="margin:12px 0;">${[["steps", "Étapes"], ["follow", "Suivi"], ["risks", `Risques (${openRisks(p).length})`], ["meet", `Réunions (${(p.minutes || []).length})`]].map(([k, label]) => `<button type="button" class="view-tab" data-tab="${k}" onclick="showModalTab('${k}')">${label}</button>`).join("")}</div>`);
     showModalTab(modalTab);
@@ -3034,8 +3085,8 @@ window.removeShareMember = async function(rawId, rawEmail) {
 
   function renderMeetings() {
     const list = getFilteredProjects(), all = list.flatMap(p => (p.minutes || []).map(m => ({ p, m }))).sort((a, b) => b.m.date.localeCompare(a.m.date));
-    const picker = `<select onchange="if(this.value) openProjectTab(this.value, 'meet')" style="margin-bottom:12px;"><option value="">📝 Nouveau compte rendu : choisir le projet…</option>${list.filter(canEditProject).map(p => `<option value="${encodeArg(p.id)}">${escapeHtml(p.name)}</option>`).join("")}</select>`;
-    document.getElementById("meetView").innerHTML = picker + (all.length ? `<div class="project-list">${all.map(x => `<div><div class="step-tag"><strong>${escapeHtml(x.p.name)}</strong></div>${minutesHtml(x.m)}</div>`).join("")}</div>` : emptyBox("Aucun compte rendu pour le moment."));
+    const picker = `<select onchange="if(this.value) openProjectTab(this.value, 'meet'); this.selectedIndex = 0;" style="margin-bottom:12px;"><option value="">📝 Nouveau compte rendu : choisir le projet…</option>${list.filter(canEditProject).map(p => `<option value="${encodeArg(p.id)}">${escapeHtml(p.name)}</option>`).join("")}</select>`;
+    document.getElementById("meetView").innerHTML = picker + (all.length ? `<div class="project-list">${all.map(x => `<div><div class="step-tag"><strong>${escapeHtml(x.p.name)}</strong></div>${minutesHtml(x.m, x.p)}</div>`).join("")}</div>` : emptyBox("Aucun compte rendu pour le moment."));
   }
 
   function renderReport() {
