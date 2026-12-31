@@ -1011,6 +1011,24 @@
     .side-rail .rail-nav-btn { color: #cbd5e1; border: 1px solid transparent; }
     .side-rail .rail-nav-btn:hover { color: #fff; background: var(--rail-elevated); }
     .side-rail .rail-nav-btn.active { color: #fff; background: rgba(37, 99, 235, 0.22); border-color: rgba(96, 165, 250, 0.45); }
+    .badge-risk { background: #ede9fe; color: #5b21b6; }
+    .badge-wait { background: #e0f2fe; color: #075985; }
+
+    @media print {
+      @page { size: A4 landscape; margin: 8mm; }
+      * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+      body { background: #fff; }
+      .side-rail, .topbar, .kpi-strip, .filters-bar, .floating-chat-bubble, .floating-chat-drawer, #undoBanner, .modal-backdrop,
+      #dashboardView, #kanbanView, #listView, .gantt-toolbar button, #calNav button, #calNav select { display: none !important; }
+      .app-shell.is-visible { display: block; }
+      .workspace-grid { display: block; padding: 0; }
+      .panel { border: none; box-shadow: none; padding: 0; }
+      #ganttView { display: block !important; }
+      #calNav { visibility: visible !important; }
+      .gantt-wrapper { overflow: visible; }
+      .gantt-table { zoom: 0.72; }
+      .gantt-row { break-inside: avoid; }
+    }
   </style>
 </head>
 <body>
@@ -1230,6 +1248,7 @@
             <div style="display:flex; gap:6px;">
               <button type="button" class="btn-outline btn-xs" onclick="toggleAllGanttSteps(true)">Déplier toutes les étapes</button>
               <button type="button" class="btn-outline btn-xs" onclick="toggleAllGanttSteps(false)">Replier</button>
+              <button type="button" class="btn-outline btn-xs" onclick="window.print()">🖨️ Imprimer / PDF</button>
             </div>
           </div>
           <div class="gantt-wrapper" id="ganttContainer"></div>
@@ -1241,6 +1260,7 @@
   </div>
 </div>
 
+<datalist id="ownersList"></datalist>
 <div id="ganttStepTooltip" role="tooltip"></div>
 
 <!-- Bulle & tiroir de messagerie -->
@@ -1276,7 +1296,7 @@
 
 <div id="undoBanner">
   <span id="undoText">Projet supprimé.</span>
-  <button type="button" class="btn-primary btn-xs" onclick="restoreDeletedProject()">↩ Annuler</button>
+  <button type="button" class="btn-primary btn-xs" onclick="runUndo()">↩ Annuler</button>
 </div>
 
 <div id="projectFormHolder" hidden>
@@ -1348,7 +1368,7 @@
               </select>
             </div>
             <div class="step-meta-row">
-              <input type="text" id="stepOwner" placeholder="Responsable (optionnel)" />
+              <input type="text" id="stepOwner" list="ownersList" placeholder="Responsable (optionnel)" />
               <div class="step-btn-group">
                 <button type="button" class="btn-outline" id="btnSaveStep" onclick="addDraftStep()">+ Ajouter</button>
                 <button type="button" class="btn-outline" id="btnCancelStepEdit" style="display:none;" onclick="cancelDraftStepEdit()">✕</button>
@@ -1785,7 +1805,7 @@ window.openProjectFormModal = function() {
   function normalizeStep(s, fallbackStart = "", fallbackEnd = "", idx = 0) {
     const start = s.start || s.due || fallbackStart || "";
     const end = s.end || s.due || start || fallbackEnd || "";
-    return { id: ensureStepId(s, idx), text: String(s.text || "").trim(), start, end, due: end, owner: String(s.owner || "").trim(), dependsOn: s.dependsOn ? String(s.dependsOn) : "", done: Boolean(s.done) };
+    return { id: ensureStepId(s, idx), text: String(s.text || "").trim(), start, end, due: end, owner: String(s.owner || "").trim(), dependsOn: s.dependsOn ? String(s.dependsOn) : "", done: Boolean(s.done), waiting: String(s.waiting || ""), comments: Array.isArray(s.comments) ? s.comments : [] };
   }
 
   function getBlockingDependency(steps, stepIdx) {
@@ -1813,6 +1833,8 @@ window.openProjectFormModal = function() {
     document.getElementById("countSolo").textContent = projects.filter(p => !isCollaborativeProject(p)).length;
     document.getElementById("countCollab").textContent = projects.filter(p => isCollaborativeProject(p)).length;
     syncOwnerFilterOptions();
+    const names = new Map(projects.flatMap(p => p.steps.map(s => s.owner)).filter(Boolean).map(n => [n.toLowerCase(), n]));
+    document.getElementById("ownersList").innerHTML = Array.from(names.values()).sort().map(n => `<option value="${escapeHtml(n)}"></option>`).join("");
     renderAll();
   }
 
@@ -1975,8 +1997,9 @@ window.openProjectFormModal = function() {
     document.getElementById("pDetails").value = tpl.details || "";
     setDefaultDates();
     const pStart = document.getElementById("pStart").value;
+    if (tpl.duration != null) document.getElementById("pEnd").value = addDays(pStart, tpl.duration);
     const pEnd = document.getElementById("pEnd").value;
-    draftSteps = (tpl.steps || []).map((s, i) => normalizeStep({ ...s, done: false }, pStart, pEnd, i));
+    draftSteps = (tpl.steps || []).map((s, i) => normalizeStep({ ...s, done: false, ...(s.startOffset != null ? { start: addDays(pStart, s.startOffset), end: addDays(pStart, s.endOffset) } : {}) }, pStart, pEnd, i));
     syncStepEditorButton(); syncStepDefaultDates(); syncDependencySelect(); renderDraftSteps();
     showProjectFormModal();
   };
@@ -2087,7 +2110,14 @@ window.openProjectFormModal = function() {
   data.sharedWith = normEmails(data.sharedWith);
   data.sharedEditors = normEmails(data.sharedEditors);
   isSyncing = true; updateSyncBadge();
-  await setDoc(doc(db, "users", ownerUid, "projects", docId), data);
+  const failed = err => {
+      console.error("Erreur d'enregistrement :", err.code, err.message);
+      isSyncing = false; updateSyncBadge();
+      alert("L'enregistrement a échoué : la modification n'est pas sauvegardée. " + (err.code === "permission-denied" ? "Vous n'avez pas les droits nécessaires." : "Vérifiez votre connexion puis réessayez."));
+    };
+    const write = setDoc(doc(db, "users", ownerUid, "projects", docId), data);
+    if (!navigator.onLine) { write.catch(failed); return; }
+    try { await write; } catch (err) { failed(err); throw err; }
 }
 
   function positionGanttTooltip(clientX, clientY) {
@@ -2241,7 +2271,7 @@ window.openProjectFormModal = function() {
     const cloned = {
       ...stripInternalFields(JSON.parse(JSON.stringify(p))), id: Date.now(), name: `${p.name} (Copie)`, done: false,
       isCollaborative: false, sharedWith: [], sharedEditors: [],
-      steps: (p.steps || []).map((s, idx) => ({ ...normalizeStep(s, p.start, p.end, idx), done: false })),
+      steps: (p.steps || []).map((s, idx) => ({ ...normalizeStep(s, p.start, p.end, idx), done: false, waiting: "", comments: [] })),
       history: addHistoryEntry({}, `Dupliqué depuis "${p.name}"`)
     };
     await persistProject(cloned, currentUser.uid);
@@ -2274,7 +2304,16 @@ window.openProjectFormModal = function() {
     closeModal();
   };
 
-  function showUndoBanner(msg) {
+  let undoAction = null;
+  window.runUndo = () => {
+    const action = undoAction; undoAction = null;
+    document.getElementById("undoBanner").style.display = "none";
+    if (undoTimer) clearTimeout(undoTimer);
+    if (action) action();
+  };
+
+  function showUndoBanner(msg, action = () => restoreDeletedProject()) {
+    undoAction = action;
     const banner = document.getElementById("undoBanner");
     document.getElementById("undoText").textContent = msg; banner.style.display = "flex";
     if (undoTimer) clearTimeout(undoTimer);
@@ -2364,13 +2403,95 @@ window.removeShareMember = async function(rawId, rawEmail) {
   window.toggleStep = async function(projId, stepIdx) {
     if (!currentUser) return; hideGanttStepTooltip();
     const p = projects.find(x => String(x.id) === String(projId)); if (!p?.steps?.[stepIdx]) return;
-    if (!canEditProject(p)) { alert("Ce projet est partagé en lecture seule."); return; }
-    const step = p.steps[stepIdx], willBeDone = !step.done;
-    if (willBeDone) { const blocker = getBlockingDependency(p.steps, stepIdx); if (blocker) { alert(`Impossible de valider "${step.text}" tant que "${blocker.text}" n'est pas clôturée.`); return; } }
-    step.done = willBeDone;
-    p.history = addHistoryEntry(p, `${step.done ? "Étape validée" : "Étape rouverte"} : "${step.text}"`);
-    await persistProject(p, p._ownerUid || currentUser.uid);
-    if (document.getElementById('detailModal').classList.contains('open')) openProjectModal(projId);
+    const step = p.steps[stepIdx], done = !step.done, waiting = step.waiting;
+    if (done) { const blocker = getBlockingDependency(p.steps, stepIdx); if (blocker) { alert(`Impossible de valider "${step.text}" tant que "${blocker.text}" n'est pas clôturée.`); return; } }
+    const saved = await updateStep(projId, step.id, { done, waiting: done ? "" : waiting }, `${done ? "Étape validée" : "Étape rouverte"} : "${step.text}"`);
+    if (saved && !lastDeleted) showUndoBanner(`${done ? "Étape validée" : "Étape rouverte"} : ${step.text}`, () => updateStep(projId, step.id, { done: !done, waiting }, `Annulation : "${step.text}"`));
+  };
+
+  async function updateStep(projId, stepId, changes, message) {
+    const p = projects.find(x => String(x.id) === String(projId));
+    if (!currentUser || !p) return false;
+    if (!canEditProject(p)) { alert("Ce projet est partagé en lecture seule."); return false; }
+    const steps = p.steps.map(s => String(s.id) === String(stepId) ? { ...s, ...changes } : s);
+    await persistProject({ ...p, steps, history: addHistoryEntry(p, message) }, p._ownerUid || currentUser.uid);
+    refreshProjectModal(projId);
+    return true;
+  }
+
+  function refreshProjectModal(projId) {
+    const box = document.getElementById('modalContent');
+    if (document.getElementById('detailModal').classList.contains('open') && box.dataset.projectId === String(projId) && !box.querySelector('#projectForm')) openProjectModal(projId);
+  }
+
+  function findStep(rawProj, rawStep) {
+    const projId = decodeURIComponent(rawProj), stepId = decodeURIComponent(rawStep);
+    const p = projects.find(x => String(x.id) === projId);
+    return { projId, stepId, p, step: p?.steps.find(s => String(s.id) === stepId) };
+  }
+
+  window.toggleWaiting = async function(rawProj, rawStep) {
+    const { projId, stepId, step } = findStep(rawProj, rawStep); if (!step) return;
+    if (step.waiting) { await updateStep(projId, stepId, { waiting: "" }, `Attente levée : "${step.text}"`); return; }
+    const reason = (prompt("Motif de l'attente (informatique, fournisseur, validation...)") || "").trim();
+    if (reason) await updateStep(projId, stepId, { waiting: reason }, `En attente (${reason}) : "${step.text}"`);
+  };
+
+  const openComments = new Set();
+  window.toggleComments = (rawProj, rawStep) => {
+    const { projId, stepId } = findStep(rawProj, rawStep), key = `${projId}|${stepId}`;
+    openComments.has(key) ? openComments.delete(key) : openComments.add(key);
+    openProjectModal(projId);
+  };
+
+  window.addComment = async function(e, rawProj, rawStep) {
+    e.preventDefault();
+    const { projId, stepId, step } = findStep(rawProj, rawStep); if (!step) return;
+    const text = e.target.querySelector('input').value.trim(); if (!text) return;
+    const comment = { date: new Date().toLocaleDateString("fr-FR"), author: currentUser.displayName || currentUser.email, text };
+    await updateStep(projId, stepId, { comments: [...(step.comments || []), comment] }, `Commentaire sur "${step.text}"`);
+  };
+
+  function linkify(text) { return escapeHtml(text).replace(/https?:\/\/[^\s<]+/g, url => `<a href="${url}" target="_blank" rel="noopener noreferrer">${url}</a>`); }
+
+  function stepExtrasHtml(p, s, canEdit) {
+    const args = `'${encodeArg(p.id)}', '${encodeArg(s.id)}'`, comments = s.comments || [], open = openComments.has(`${p.id}|${s.id}`);
+    const list = comments.map(c => `<div class="chat-msg"><div class="chat-msg-meta"><span>${escapeHtml(c.author)}</span><span>${escapeHtml(c.date)}</span></div>${linkify(c.text)}</div>`).join('');
+    return `<div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:6px; align-items:center;">${s.waiting && !s.done ? `<span class="badge badge-wait">⏸ En attente : ${escapeHtml(s.waiting)}</span>` : ''}${canEdit && !s.done ? `<button type="button" class="btn-outline btn-xs" onclick="toggleWaiting(${args})">${s.waiting ? '▶ Reprendre' : '⏸ Attente'}</button>` : ''}<button type="button" class="btn-outline btn-xs" onclick="toggleComments(${args})">💬 ${comments.length}</button></div>${open ? `<div class="modal-step-edit-box">${list || '<span class="step-tag">Aucun commentaire.</span>'}${canEdit ? `<form class="step-meta-row" onsubmit="addComment(event, ${args})"><input type="text" placeholder="Décision, note ou lien https://..." required /><button type="submit" class="btn-primary btn-xs">Ajouter</button></form>` : ''}</div>` : ''}`;
+  }
+
+  window.addQuickStep = async function(e, rawProj) {
+    e.preventDefault();
+    const projId = decodeURIComponent(rawProj), p = projects.find(x => String(x.id) === projId);
+    if (!currentUser || !p || !canEditProject(p)) return;
+    const text = document.getElementById('quickText').value.trim(); if (!text) return;
+    const today = toIso(new Date()), end = document.getElementById('quickEnd').value || (p.end > today ? p.end : today);
+    const step = normalizeStep({ id: `step_${Date.now()}`, text, start: end < today ? end : today, end, owner: document.getElementById('quickOwner').value }, p.start, p.end);
+    await persistProject({ ...p, done: false, steps: [...p.steps, step], history: addHistoryEntry(p, `Étape ajoutée : "${text}"`) }, p._ownerUid || currentUser.uid);
+    refreshProjectModal(projId);
+  };
+
+  function isAtRisk(p) {
+    const today = toIso(new Date());
+    if (!(p.steps || []).length || getProgress(p) >= 100 || !p.start || !p.end || p.end < today || p.start >= today || p.end <= p.start) return false;
+    const elapsed = (Date.parse(today) - Date.parse(p.start)) / (Date.parse(p.end) - Date.parse(p.start)) * 100;
+    return elapsed - getProgress(p) >= 20;
+  }
+  function riskBadge(p) { return isAtRisk(p) ? `<span class="badge badge-risk" title="L'avancement a au moins 20 points de retard sur le temps écoulé">📉 À risque</span>` : ''; }
+  function addDays(iso, n) { const d = new Date(`${iso}T12:00:00`); d.setDate(d.getDate() + n); return toIso(d); }
+  function dayGap(a, b) { return Math.round((Date.parse(b) - Date.parse(a)) / 86400000); }
+
+  window.saveProjectAsTemplate = async function(rawId) {
+    const p = projects.find(x => String(x.id) === decodeURIComponent(rawId)); if (!p || !currentUser) return;
+    const name = (prompt("Nom du modèle", p.name) || "").trim(); if (!name) return;
+    const id = Date.now();
+    try {
+      await setDoc(doc(db, "users", currentUser.uid, "templates", String(id)), {
+        id, name, importance: p.importance, isCollaborative: false, details: p.details || "", duration: dayGap(p.start, p.end),
+        steps: p.steps.map(s => ({ id: s.id, text: s.text, owner: s.owner, dependsOn: s.dependsOn, startOffset: dayGap(p.start, s.start || p.start), endOffset: dayGap(p.start, s.end || p.end) }))
+      });
+      alert(`Modèle "${name}" enregistré !`);
+    } catch { alert("Impossible d'enregistrer le modèle."); }
   };
 
   window.startModalStepEdit = (projId, stepIdx) => { modalEditingStep = { projId: String(projId), stepIdx: Number(stepIdx) }; openProjectModal(projId); };
@@ -2451,12 +2572,12 @@ window.removeShareMember = async function(rawId, rawEmail) {
       urgentSteps.push({ p, st: { text: p.name, owner: "" }, dl: p.end, kind: p.end < todayStr ? "late" : "soon", isProject: true });
     }
     urgentSteps.sort((a, b) => a.dl.localeCompare(b.dl));
-    const urgentHtml = urgentSteps.length ? urgentSteps.slice(0, 10).map(item => `<div class="dash-item ${item.kind === 'late' ? 'late-step' : ''}" onclick="openProjectModal(${item.p.id})"><div><div class="dash-item-title">${escapeHtml(item.st.text)}</div><div class="dash-item-meta">${item.isProject ? '🏁 Fin de projet' : escapeHtml(item.p.name)}${item.st.owner ? ` · ${escapeHtml(item.st.owner)}` : ''}</div></div><span class="dash-pill ${item.kind === 'late' ? 'danger' : 'warn'}">${item.kind === 'late' ? 'Retard' : 'Proche'} · ${formatFr(item.dl)}</span></div>`).join("") : `<div style="font-size:0.8rem; color:var(--ink-soft); padding:10px 0;">Aucune échéance critique sous 7 jours.</div>`;
+    const urgentHtml = urgentSteps.length ? urgentSteps.slice(0, 10).map(item => `<div class="dash-item ${item.kind === 'late' ? 'late-step' : ''}" onclick="openProjectModal(${item.p.id})"><div><div class="dash-item-title">${escapeHtml(item.st.text)}</div><div class="dash-item-meta">${item.isProject ? '🏁 Fin de projet' : escapeHtml(item.p.name)}${item.st.owner ? ` · ${escapeHtml(item.st.owner)}` : ''}${item.st.waiting ? ` · ⏸ ${escapeHtml(item.st.waiting)}` : ''}</div></div><span class="dash-pill ${item.kind === 'late' ? 'danger' : 'warn'}">${item.kind === 'late' ? 'Retard' : 'Proche'} · ${formatFr(item.dl)}</span></div>`).join("") : `<div style="font-size:0.8rem; color:var(--ink-soft); padding:10px 0;">Aucune échéance critique sous 7 jours.</div>`;
 
     const health = [...visibleProjects].sort((a, b) => (Number(getUnreadCountForProject(b) > 0) - Number(getUnreadCountForProject(a) > 0)) || (Number(isProjectLate(b) || hasLateSteps(b)) - Number(isProjectLate(a) || hasLateSteps(a))) || (getProgress(a) - getProgress(b)));
     const healthHtml = health.length ? health.map(p => {
       const prog = getProgress(p), late = isProjectLate(p), sLate = countLateStepsInProject(p, todayStr), unread = getUnreadCountForProject(p), color = getImpTheme(p.importance).main;
-      return `<div class="dash-item ${late ? 'late-step' : ''}" onclick="openProjectModal(${p.id})"><div><div class="dash-item-title">${escapeHtml(p.name)}</div><div class="dash-item-meta">📅 ${formatFr(p.start)} → ${formatFr(p.end)} · ${(p.steps || []).filter(s => s.done).length}/${(p.steps || []).length}</div></div><div style="display:flex; gap:5px; align-items:center;">${unread > 0 ? `<span class="dash-pill danger">💬 ${unread}</span>` : ''}${sLate > 0 ? `<span class="dash-pill warn">⚠️ ${sLate}</span>` : ''}<span class="dash-pill ${prog === 100 ? 'ok' : (late ? 'danger' : 'info')}" style="${prog < 100 && !late ? `background:${color}18; color:${color};` : ''}">${prog}%</span></div></div>`;
+      return `<div class="dash-item ${late ? 'late-step' : ''}" onclick="openProjectModal(${p.id})"><div><div class="dash-item-title">${escapeHtml(p.name)}</div><div class="dash-item-meta">📅 ${formatFr(p.start)} → ${formatFr(p.end)} · ${(p.steps || []).filter(s => s.done).length}/${(p.steps || []).length}</div></div><div style="display:flex; gap:5px; align-items:center;">${unread > 0 ? `<span class="dash-pill danger">💬 ${unread}</span>` : ''}${riskBadge(p)}${sLate > 0 ? `<span class="dash-pill warn">⚠️ ${sLate}</span>` : ''}<span class="dash-pill ${prog === 100 ? 'ok' : (late ? 'danger' : 'info')}" style="${prog < 100 && !late ? `background:${color}18; color:${color};` : ''}">${prog}%</span></div></div>`;
     }).join("") : `<div style="font-size:0.8rem; color:var(--ink-soft); padding:10px 0;">Aucun projet dans ce périmètre.</div>`;
 
     container.innerHTML = `<div class="dash-grid-2"><div class="dash-card"><div class="dash-card-title"><span>🎯 Répartition par priorité</span><span class="dash-sub">${visibleProjects.length}</span></div>${prioHtml}</div><div class="dash-card"><div class="dash-card-title"><span>👥 Charge par responsable</span><span class="dash-sub">${sortedOwners.length}</span></div><div class="dash-list">${ownersHtml}</div></div></div><div class="dash-grid-2"><div class="dash-card"><div class="dash-card-title"><span>🚨 Retards / 7j</span><span class="dash-sub">${urgentSteps.length}</span></div><div class="dash-list">${urgentHtml}</div></div><div class="dash-card"><div class="dash-card-title"><span>📌 Vigilance</span><span class="dash-sub">Cliquer</span></div><div class="dash-list">${healthHtml}</div></div></div>`;
@@ -2537,7 +2658,7 @@ window.removeShareMember = async function(rawId, rawEmail) {
     ];
     board.innerHTML = cols.map(col => `<div class="kanban-col"><div class="kanban-col-head"><span>${col.title}</span><span class="mono">${col.list.length}</span></div>${col.list.length ? col.list.map(p => {
       const prog = getProgress(p), late = isProjectLate(p), unread = getUnreadCountForProject(p), color = getImpTheme(p.importance).main;
-      return `<div class="kanban-card ${late ? 'late' : ''}" onclick="openProjectModal(${p.id})"><div class="badges-row" style="margin-bottom:6px;"><span class="badge imp-${p.importance}">${p.importance}</span>${unread > 0 ? `<span class="badge badge-unread">💬 ${unread}</span>` : ''}${late ? `<span class="badge badge-late">⏰ Retard</span>` : ''}${hasLateSteps(p) ? `<span class="badge badge-step-late">⚠️ Étape</span>` : ''}</div><div style="font-weight:700; font-size:0.92rem;">${escapeHtml(p.name)}</div><div style="font-size:0.75rem; color:var(--ink-soft); margin-top:4px;">📅 ${formatFr(p.start)} → ${formatFr(p.end)}</div><div class="progress-wrap" style="margin:8px 0 0;"><div class="progress-head"><span class="mono">${prog}%</span><span>${(p.steps || []).filter(s => s.done).length}/${(p.steps || []).length}</span></div><div class="progress-track"><div class="progress-fill" style="width:${prog}%; background:${color};"></div></div></div></div>`;
+      return `<div class="kanban-card ${late ? 'late' : ''}" onclick="openProjectModal(${p.id})"><div class="badges-row" style="margin-bottom:6px;"><span class="badge imp-${p.importance}">${p.importance}</span>${unread > 0 ? `<span class="badge badge-unread">💬 ${unread}</span>` : ''}${late ? `<span class="badge badge-late">⏰ Retard</span>` : ''}${hasLateSteps(p) ? `<span class="badge badge-step-late">⚠️ Étape</span>` : ''}${riskBadge(p)}</div><div style="font-weight:700; font-size:0.92rem;">${escapeHtml(p.name)}</div><div style="font-size:0.75rem; color:var(--ink-soft); margin-top:4px;">📅 ${formatFr(p.start)} → ${formatFr(p.end)}</div><div class="progress-wrap" style="margin:8px 0 0;"><div class="progress-head"><span class="mono">${prog}%</span><span>${(p.steps || []).filter(s => s.done).length}/${(p.steps || []).length}</span></div><div class="progress-track"><div class="progress-fill" style="width:${prog}%; background:${color};"></div></div></div></div>`;
     }).join("") : `<div style="font-size:0.8rem; color:var(--ink-soft); text-align:center; padding:16px;">Aucun projet</div>`}</div>`).join("");
   }
 
@@ -2547,9 +2668,9 @@ window.removeShareMember = async function(rawId, rawEmail) {
     container.innerHTML = sorted.map(p => {
       const prog = getProgress(p), late = isProjectLate(p), isCollab = isCollaborativeProject(p), unread = getUnreadCountForProject(p), color = getImpTheme(p.importance).main;
       const hist = Array.isArray(p.history) ? p.history.slice(0, 4) : [], isOwner = !p._ownerUid || p._ownerUid === currentUser?.uid, overlaps = getOverlappingStepIndices(p.steps || []);
-      return `<div class="proj-card ${late ? 'late' : ''}"><div class="proj-top"><div><div class="badges-row"><span class="badge imp-${p.importance}">${p.importance}</span><span class="badge ${isCollab ? 'badge-shared' : 'badge-solo'}">${isCollab ? '🤝 Collaboratif' : '👤 Solo'}</span>${unread > 0 ? `<span class="badge badge-unread">💬 ${unread}</span>` : ''}${late ? `<span class="badge badge-late">⏰ Retard</span>` : ''}${hasLateSteps(p) ? `<span class="badge badge-step-late">⚠️ Étapes</span>` : ''}${overlaps.size ? `<span class="badge badge-overlap">🔀 Chev.</span>` : ''}</div><div class="proj-title">${escapeHtml(p.name)}</div><div class="proj-dates">📅 ${formatFr(p.start)} → ${formatFr(p.end)}</div></div><div style="display:flex; gap:6px; flex-wrap:wrap;">${doneButtonHtml(p)}${isCollab ? `<button class="btn-outline" onclick="openFloatingChatForProject('${escapeHtml(getProjectChatKey(p))}')">💬${unread > 0 ? ` <strong>${unread}</strong>` : ''}</button>` : ''}${isOwner ? `<button class="btn-outline" onclick="openShareModal('${encodeArg(p.id)}')">🤝</button>` : ''}<button class="btn-outline" onclick="cloneProject(${p.id})">📋</button>${canEditProject(p) ? `<button class="btn-outline" onclick="editProject(${p.id})">✏️</button>` : ''}${isOwner ? `<button class="btn-danger" onclick="deleteProject(${p.id})">🗑️</button>` : ''}</div></div>${p.details ? `<div class="proj-desc">${escapeHtml(p.details)}</div>` : ''}<div class="progress-wrap"><div class="progress-head"><span>Avancement</span><span class="mono" style="color:${color};">${prog}%</span></div><div class="progress-track"><div class="progress-fill" style="width:${prog}%; background:${color};"></div></div></div><div class="checklist">${(p.steps || []).map((s, idx) => {
+      return `<div class="proj-card ${late ? 'late' : ''}"><div class="proj-top"><div><div class="badges-row"><span class="badge imp-${p.importance}">${p.importance}</span><span class="badge ${isCollab ? 'badge-shared' : 'badge-solo'}">${isCollab ? '🤝 Collaboratif' : '👤 Solo'}</span>${unread > 0 ? `<span class="badge badge-unread">💬 ${unread}</span>` : ''}${late ? `<span class="badge badge-late">⏰ Retard</span>` : ''}${hasLateSteps(p) ? `<span class="badge badge-step-late">⚠️ Étapes</span>` : ''}${riskBadge(p)}${overlaps.size ? `<span class="badge badge-overlap">🔀 Chev.</span>` : ''}</div><div class="proj-title">${escapeHtml(p.name)}</div><div class="proj-dates">📅 ${formatFr(p.start)} → ${formatFr(p.end)}</div></div><div style="display:flex; gap:6px; flex-wrap:wrap;">${doneButtonHtml(p)}${isCollab ? `<button class="btn-outline" onclick="openFloatingChatForProject('${escapeHtml(getProjectChatKey(p))}')">💬${unread > 0 ? ` <strong>${unread}</strong>` : ''}</button>` : ''}${isOwner ? `<button class="btn-outline" onclick="openShareModal('${encodeArg(p.id)}')">🤝</button>` : ''}<button class="btn-outline" onclick="cloneProject(${p.id})">📋</button>${canEditProject(p) ? `<button class="btn-outline" onclick="editProject(${p.id})">✏️</button>` : ''}${isOwner ? `<button class="btn-danger" onclick="deleteProject(${p.id})">🗑️</button>` : ''}</div></div>${p.details ? `<div class="proj-desc">${escapeHtml(p.details)}</div>` : ''}<div class="progress-wrap"><div class="progress-head"><span>Avancement</span><span class="mono" style="color:${color};">${prog}%</span></div><div class="progress-track"><div class="progress-fill" style="width:${prog}%; background:${color};"></div></div></div><div class="checklist">${(p.steps || []).map((s, idx) => {
         const issue = getStepDateIssue(s, p.start, p.end), sLate = isStepLate(s, p.start, p.end, todayStr), blocker = !s.done ? getBlockingDependency(p.steps, idx) : null, depName = getDependencyLabel(p.steps, idx);
-        return `<div class="check-item ${s.done ? 'done' : ''} ${blocker ? 'locked' : ''} ${(issue || sLate) ? 'warn-date' : ''}" onclick="toggleStep(${p.id}, ${idx})"><input type="checkbox" ${s.done ? 'checked' : ''} ${blocker ? 'disabled' : ''} readonly /><span>${escapeHtml(s.text)}</span>${formatStepRange(s) ? `<span class="step-tag">(${formatStepRange(s)})</span>` : ''}${s.owner ? `<span class="step-tag">👤 ${escapeHtml(s.owner)}</span>` : ''}${depName ? `<span class="step-dep-badge">🔗 ${escapeHtml(depName)}</span>` : ''}${sLate ? `<span class="step-warn-badge">⏰ Retard</span>` : ''}${issue ? `<span class="step-warn-badge">⚠️ ${escapeHtml(issue)}</span>` : ''}</div>`;
+        return `<div class="check-item ${s.done ? 'done' : ''} ${blocker ? 'locked' : ''} ${(issue || sLate) ? 'warn-date' : ''}" onclick="toggleStep(${p.id}, ${idx})"><input type="checkbox" ${s.done ? 'checked' : ''} ${blocker ? 'disabled' : ''} readonly /><span>${escapeHtml(s.text)}</span>${formatStepRange(s) ? `<span class="step-tag">(${formatStepRange(s)})</span>` : ''}${s.owner ? `<span class="step-tag">👤 ${escapeHtml(s.owner)}</span>` : ''}${depName ? `<span class="step-dep-badge">🔗 ${escapeHtml(depName)}</span>` : ''}${sLate ? `<span class="step-warn-badge">⏰ Retard</span>` : ''}${issue ? `<span class="step-warn-badge">⚠️ ${escapeHtml(issue)}</span>` : ''}${s.waiting && !s.done ? `<span class="badge badge-wait">⏸ ${escapeHtml(s.waiting)}</span>` : ''}</div>`;
       }).join('')}</div>${hist.length ? `<div class="history-box"><strong>🕒 Journal</strong><ul class="history-list">${hist.map(h => `<li>• <strong>${escapeHtml(h.date)}</strong> — ${escapeHtml(h.text)}</li>`).join('')}</ul></div>` : ''}</div>`;
     }).join('');
   }
@@ -2563,10 +2684,11 @@ window.removeShareMember = async function(rawId, rawEmail) {
       const s = normalizeStep(rawStep, p.start, p.end, idx), issue = getStepDateIssue(s, p.start, p.end), sLate = isStepLate(s, p.start, p.end, todayStr), blocker = !s.done ? getBlockingDependency(p.steps, idx) : null, depName = getDependencyLabel(p.steps, idx);
       const isEditingThis = modalEditingStep && modalEditingStep.projId === String(p.id) && modalEditingStep.stepIdx === idx;
       const depOptionsHtml = `<option value="">🔗 Aucune dépendance</option>` + (p.steps || []).map((other, oIdx) => ({ other, oIdx })).filter(({ oIdx }) => oIdx !== idx).map(({ other, oIdx }) => `<option value="${escapeHtml(other.id)}" ${s.dependsOn === other.id ? 'selected' : ''}>🔗 Après #${oIdx + 1} : ${escapeHtml(other.text)}</option>`).join("");
-      return `<div class="modal-step-row ${s.done ? 'done' : ''} ${blocker ? 'locked' : ''} ${(issue || sLate) ? 'warn-date' : ''}"><div class="modal-step-top"><label class="modal-step-toggle ${s.done ? 'done' : ''}" onclick="toggleStep('${p.id}', ${idx})"><input type="checkbox" ${s.done ? 'checked' : ''} ${blocker ? 'disabled' : ''} readonly onclick="event.stopPropagation(); toggleStep('${p.id}', ${idx});" /><span class="step-main-label"><strong>${escapeHtml(s.text)}</strong></span>${formatStepRange(s) ? `<span class="step-tag">(${formatStepRange(s)})</span>` : ''}${s.owner ? `<span class="step-tag">👤 ${escapeHtml(s.owner)}</span>` : ''}${depName ? `<span class="step-dep-badge">🔗 ${escapeHtml(depName)}</span>` : ''}${sLate ? `<span class="step-warn-badge">⏰ Retard</span>` : ''}${issue ? `<span class="step-warn-badge">⚠️ ${escapeHtml(issue)}</span>` : ''}</label>${canEdit ? `<button type="button" class="btn-outline btn-xs" onclick="startModalStepEdit('${p.id}', ${idx})">✏️ Dates</button>` : ''}</div>${isEditingThis ? `<div class="modal-step-edit-box" onclick="event.stopPropagation()"><div class="row-2"><div><div class="mini-lbl">Début</div><input type="date" id="mStepStart_${idx}" value="${escapeHtml(s.start)}" /></div><div><div class="mini-lbl">Fin</div><input type="date" id="mStepEnd_${idx}" value="${escapeHtml(s.end)}" /></div></div><div><div class="mini-lbl">Dépendance</div><select id="mStepDep_${idx}">${depOptionsHtml}</select></div><div class="step-meta-row"><input type="text" id="mStepOwner_${idx}" value="${escapeHtml(s.owner)}" placeholder="Responsable" /><div class="step-btn-group"><button type="button" class="btn-primary btn-xs" onclick="saveModalStepEdit('${p.id}', ${idx})">✓</button><button type="button" class="btn-outline btn-xs" onclick="cancelModalStepEdit('${p.id}')">✕</button></div></div></div>` : ''}</div>`;
+      return `<div class="modal-step-row ${s.done ? 'done' : ''} ${blocker ? 'locked' : ''} ${(issue || sLate) ? 'warn-date' : ''}"><div class="modal-step-top"><label class="modal-step-toggle ${s.done ? 'done' : ''}" onclick="toggleStep('${p.id}', ${idx})"><input type="checkbox" ${s.done ? 'checked' : ''} ${blocker ? 'disabled' : ''} readonly onclick="event.stopPropagation(); toggleStep('${p.id}', ${idx});" /><span class="step-main-label"><strong>${escapeHtml(s.text)}</strong></span>${formatStepRange(s) ? `<span class="step-tag">(${formatStepRange(s)})</span>` : ''}${s.owner ? `<span class="step-tag">👤 ${escapeHtml(s.owner)}</span>` : ''}${depName ? `<span class="step-dep-badge">🔗 ${escapeHtml(depName)}</span>` : ''}${sLate ? `<span class="step-warn-badge">⏰ Retard</span>` : ''}${issue ? `<span class="step-warn-badge">⚠️ ${escapeHtml(issue)}</span>` : ''}</label>${canEdit ? `<button type="button" class="btn-outline btn-xs" onclick="startModalStepEdit('${p.id}', ${idx})">✏️ Dates</button>` : ''}</div>${stepExtrasHtml(p, s, canEdit)}${isEditingThis ? `<div class="modal-step-edit-box" onclick="event.stopPropagation()"><div class="row-2"><div><div class="mini-lbl">Début</div><input type="date" id="mStepStart_${idx}" value="${escapeHtml(s.start)}" /></div><div><div class="mini-lbl">Fin</div><input type="date" id="mStepEnd_${idx}" value="${escapeHtml(s.end)}" /></div></div><div><div class="mini-lbl">Dépendance</div><select id="mStepDep_${idx}">${depOptionsHtml}</select></div><div class="step-meta-row"><input type="text" id="mStepOwner_${idx}" list="ownersList" value="${escapeHtml(s.owner)}" placeholder="Responsable" /><div class="step-btn-group"><button type="button" class="btn-primary btn-xs" onclick="saveModalStepEdit('${p.id}', ${idx})">✓</button><button type="button" class="btn-outline btn-xs" onclick="cancelModalStepEdit('${p.id}')">✕</button></div></div></div>` : ''}</div>`;
     }).join('');
     parkProjectForm();
-    document.getElementById('modalContent').innerHTML = `<div style="display:flex; justify-content:space-between; align-items:start; gap:10px;"><div><div class="badges-row"><span class="badge imp-${p.importance}">${p.importance}</span><span class="badge ${isCollab ? 'badge-shared' : 'badge-solo'}">${isCollab ? '🤝 Collaboratif' : '👤 Solo'}</span>${late ? `<span class="badge badge-late">⏰ Retard</span>` : ''}</div><h2 style="margin-top:6px;">${escapeHtml(p.name)}</h2><p style="font-size:0.85rem; color:var(--ink-soft);">📅 ${formatFr(p.start)} → ${formatFr(p.end)}</p></div><button class="btn-outline" onclick="closeModal()">✕</button></div>${p.details ? `<p style="margin:14px 0; background:var(--surface-muted); padding:12px; border-radius:8px;">${escapeHtml(p.details)}</p>` : ''}<div class="progress-wrap"><div class="progress-head"><span>Avancement</span><span class="mono">${prog}%</span></div><div class="progress-track"><div class="progress-fill" style="width:${prog}%; background:${color};"></div></div></div><div class="modal-steps-list">${stepsHtml || `<p style="font-size:0.82rem; color:var(--ink-soft);">Aucune étape.</p>`}</div>${hist.length ? `<div class="history-box" style="margin-bottom:16px;"><strong>🕒 Historique</strong><ul class="history-list" style="max-height:130px;">${hist.map(h => `<li>• <strong>${escapeHtml(h.date)}</strong> — ${escapeHtml(h.text)}</li>`).join('')}</ul></div>` : ''}<div style="display:flex; justify-content:flex-end; gap:8px; border-top:1px solid var(--line); padding-top:14px; flex-wrap:wrap;">${doneButtonHtml(p)}${isCollab ? `<button class="btn-outline" onclick="closeModal(); openFloatingChatForProject('${escapeHtml(getProjectChatKey(p))}');">💬 Messagerie</button>` : ''}${isOwner ? `<button class="btn-outline" onclick="openShareModal('${encodeArg(p.id)}')">Partager</button>` : ''}<button class="btn-outline" onclick="cloneProject(${p.id}); closeModal();">Cloner</button>${isOwner ? `<button class="btn-danger" onclick="deleteProject(${p.id})">Supprimer</button>` : ''}${canEdit ? `<button class="btn-primary" onclick="editProject(${p.id})">Modifier</button>` : ''}</div>`;
+    document.getElementById('modalContent').dataset.projectId = String(p.id);
+    document.getElementById('modalContent').innerHTML = `<div style="display:flex; justify-content:space-between; align-items:start; gap:10px;"><div><div class="badges-row"><span class="badge imp-${p.importance}">${p.importance}</span><span class="badge ${isCollab ? 'badge-shared' : 'badge-solo'}">${isCollab ? '🤝 Collaboratif' : '👤 Solo'}</span>${late ? `<span class="badge badge-late">⏰ Retard</span>` : ''}${riskBadge(p)}</div><h2 style="margin-top:6px;">${escapeHtml(p.name)}</h2><p style="font-size:0.85rem; color:var(--ink-soft);">📅 ${formatFr(p.start)} → ${formatFr(p.end)}</p></div><button class="btn-outline" onclick="closeModal()">✕</button></div>${p.details ? `<p style="margin:14px 0; background:var(--surface-muted); padding:12px; border-radius:8px;">${escapeHtml(p.details)}</p>` : ''}<div class="progress-wrap"><div class="progress-head"><span>Avancement</span><span class="mono">${prog}%</span></div><div class="progress-track"><div class="progress-fill" style="width:${prog}%; background:${color};"></div></div></div><div class="modal-steps-list">${stepsHtml || `<p style="font-size:0.82rem; color:var(--ink-soft);">Aucune étape.</p>`}</div>${canEdit ? `<form class="step-editor" onsubmit="addQuickStep(event, '${encodeArg(p.id)}')"><input type="text" id="quickText" placeholder="Ajouter une étape..." required /><div class="step-meta-row"><input type="date" id="quickEnd" title="Échéance" /><input type="text" id="quickOwner" list="ownersList" placeholder="Responsable" /><button type="submit" class="btn-primary btn-xs">+ Ajouter</button></div></form>` : ''}${hist.length ? `<div class="history-box" style="margin-bottom:16px;"><strong>🕒 Historique</strong><ul class="history-list" style="max-height:130px;">${hist.map(h => `<li>• <strong>${escapeHtml(h.date)}</strong> — ${escapeHtml(h.text)}</li>`).join('')}</ul></div>` : ''}<div style="display:flex; justify-content:flex-end; gap:8px; border-top:1px solid var(--line); padding-top:14px; flex-wrap:wrap;">${doneButtonHtml(p)}${isCollab ? `<button class="btn-outline" onclick="closeModal(); openFloatingChatForProject('${escapeHtml(getProjectChatKey(p))}');">💬 Messagerie</button>` : ''}${isOwner ? `<button class="btn-outline" onclick="openShareModal('${encodeArg(p.id)}')">Partager</button>` : ''}<button class="btn-outline" onclick="cloneProject(${p.id}); closeModal();">Cloner</button><button class="btn-outline" onclick="saveProjectAsTemplate('${encodeArg(p.id)}')">📑 Modèle</button>${isOwner ? `<button class="btn-danger" onclick="deleteProject(${p.id})">Supprimer</button>` : ''}${canEdit ? `<button class="btn-primary" onclick="editProject(${p.id})">Modifier</button>` : ''}</div>`;
     document.getElementById('detailModal').classList.add('open');
   };
 
