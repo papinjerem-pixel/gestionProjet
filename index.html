@@ -1019,16 +1019,28 @@
       * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
       body { background: #fff; }
       .side-rail, .topbar, .kpi-strip, .filters-bar, .floating-chat-bubble, .floating-chat-drawer, #undoBanner, .modal-backdrop,
-      #dashboardView, #kanbanView, #listView, .gantt-toolbar button, #calNav button, #calNav select { display: none !important; }
+      #dashboardView, #kanbanView, #listView, #loadView, #risksView, #meetView, .no-print, .gantt-toolbar button, #calNav button, #calNav select { display: none !important; }
       .app-shell.is-visible { display: block; }
       .workspace-grid { display: block; padding: 0; }
       .panel { border: none; box-shadow: none; padding: 0; }
-      #ganttView { display: block !important; }
+      body:not([data-view="report"]) #ganttView { display: block !important; }
+      body[data-view="report"] #ganttView, body[data-view="report"] .panel > .views-header { display: none !important; }
+      body:not([data-view="report"]) #reportView { display: none !important; }
+      .pm-report { break-inside: avoid; }
       #calNav { visibility: visible !important; }
       .gantt-wrapper { overflow: visible; }
       .gantt-table { zoom: 0.72; }
       .gantt-row { break-inside: avoid; }
     }
+    .pm-note { font-size: 0.84rem; color: var(--ink-muted); margin: 8px 0; }
+    .pm-table { width: 100%; border-collapse: collapse; font-size: 0.8rem; }
+    .pm-table th, .pm-table td { border: 1px solid var(--line); padding: 7px; text-align: center; }
+    .pm-report { margin-bottom: 10px; font-size: 0.83rem; }
+    .pm-report ul { margin: 4px 0 8px 18px; }
+    .action-row { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 6px; margin-bottom: 6px; }
+    .gantt-milestone { position: absolute; top: 10px; width: 14px; height: 14px; margin-left: -7px; transform: rotate(45deg); cursor: pointer; z-index: 3; border: 2px solid #fff; box-shadow: 0 0 0 1px var(--ink); }
+    .gantt-bar.baseline-bar, .gantt-row.step-subrow .gantt-bar.baseline-bar { top: 33px; height: 4px; }
+    [data-pane][hidden] { display: none; }
   </style>
 </head>
 <body>
@@ -1120,19 +1132,23 @@
     </div>
 
     <div class="rail-section">
-      <div class="rail-label">Vues de pilotage</div>
-      <button type="button" class="rail-nav-btn view-tab active" id="tabDash" onclick="switchView('dashboard'); closeMobileRail();">
-        <span>📊 Tableau de bord</span>
-      </button>
-      <button type="button" class="rail-nav-btn view-tab" id="tabGantt" onclick="switchView('gantt'); closeMobileRail();">
-        <span>📅 Gantt</span>
-      </button>
-      <button type="button" class="rail-nav-btn view-tab" id="tabKanban" onclick="switchView('kanban'); closeMobileRail();">
-        <span>🗂️ Kanban</span>
-      </button>
-      <button type="button" class="rail-nav-btn view-tab" id="tabList" onclick="switchView('list'); closeMobileRail();">
-        <span>📋 Liste</span>
-      </button>
+      <div class="rail-label">Piloter</div>
+      <button type="button" class="rail-nav-btn view-tab active" id="tabDash" onclick="switchView('dashboard'); closeMobileRail();"><span>📊 Tableau de bord</span></button>
+      <button type="button" class="rail-nav-btn view-tab" id="tabLoad" onclick="switchView('load'); closeMobileRail();"><span>⚖️ Charge</span></button>
+      <button type="button" class="rail-nav-btn view-tab" id="tabRisks" onclick="switchView('risks'); closeMobileRail();"><span>⚠️ Risques</span></button>
+    </div>
+
+    <div class="rail-section">
+      <div class="rail-label">Planifier</div>
+      <button type="button" class="rail-nav-btn view-tab" id="tabGantt" onclick="switchView('gantt'); closeMobileRail();"><span>📅 Gantt</span></button>
+      <button type="button" class="rail-nav-btn view-tab" id="tabKanban" onclick="switchView('kanban'); closeMobileRail();"><span>🗂️ Kanban</span></button>
+      <button type="button" class="rail-nav-btn view-tab" id="tabList" onclick="switchView('list'); closeMobileRail();"><span>📋 Liste</span></button>
+    </div>
+
+    <div class="rail-section">
+      <div class="rail-label">Communiquer</div>
+      <button type="button" class="rail-nav-btn view-tab" id="tabMeet" onclick="switchView('meet'); closeMobileRail();"><span>📝 Réunions</span></button>
+      <button type="button" class="rail-nav-btn view-tab" id="tabReport" onclick="switchView('report'); closeMobileRail();"><span>📰 Point hebdo</span></button>
     </div>
 
     <div class="rail-foot">
@@ -1155,6 +1171,7 @@
           </button>
           <div class="dropdown-menu">
             <button type="button" class="dropdown-item" onclick="exportData(); closeIoDropdown();">⬇️ Exporter JSON</button>
+            <button type="button" class="dropdown-item" onclick="exportIcs(); closeIoDropdown();">📅 Vers l'agenda (.ics)</button>
             <button type="button" class="dropdown-item" onclick="exportCsv(); closeIoDropdown();">📄 Exporter CSV</button>
             <label class="dropdown-item" style="margin:0; cursor:pointer;">
               ⬆️ Importer JSON
@@ -1194,7 +1211,7 @@
 
     <div class="workspace-grid">
       <section class="panel">
-        <div class="views-header">
+        <div class="views-header" style="display:none;">
           <div class="cal-nav" id="calNav" style="visibility:hidden;">
             <select id="ganttScaleSelect" onchange="changeGanttScale(this.value)" style="width:auto; padding:5px 8px; font-size:0.78rem;">
               <option value="month">Mois</option>
@@ -1237,6 +1254,10 @@
           <button type="button" class="btn-outline" onclick="resetFilters()">Réinitialiser</button>
         </div>
 
+        <div id="loadView" style="display:none;"></div>
+        <div id="risksView" style="display:none;"></div>
+        <div id="meetView" style="display:none;"></div>
+        <div id="reportView" style="display:none;"></div>
         <div id="dashboardView"><div class="dashboard-wrap" id="dashboardContent"></div></div>
         <div id="ganttView" style="display:none;">
           <div class="gantt-toolbar">
@@ -1368,6 +1389,7 @@
               </select>
             </div>
             <div class="step-meta-row">
+              <label style="white-space:nowrap; margin:0;"><input type="checkbox" id="stepMilestone" /> ◆ Jalon</label>
               <input type="text" id="stepOwner" list="ownersList" placeholder="Responsable (optionnel)" />
               <div class="step-btn-group">
                 <button type="button" class="btn-outline" id="btnSaveStep" onclick="addDraftStep()">+ Ajouter</button>
@@ -1386,7 +1408,7 @@
       </section>
 </div>
 
-<div class="modal-backdrop" id="detailModal" onclick="if(event.target===this && !this.querySelector('#projectForm'))closeModal()">
+<div class="modal-backdrop" id="detailModal" onclick="if(event.target===this && !window.modalIsDirty?.())closeModal()">
   <div class="modal" id="modalContent"></div>
 </div>
 
@@ -1808,7 +1830,7 @@ window.openProjectFormModal = function() {
   function normalizeStep(s, fallbackStart = "", fallbackEnd = "", idx = 0) {
     const start = s.start || s.due || fallbackStart || "";
     const end = s.end || s.due || start || fallbackEnd || "";
-    return { id: ensureStepId(s, idx), text: String(s.text || "").trim(), start, end, due: end, owner: String(s.owner || "").trim(), dependsOn: s.dependsOn ? String(s.dependsOn) : "", done: Boolean(s.done), waiting: String(s.waiting || ""), comments: Array.isArray(s.comments) ? s.comments : [] };
+    return { id: ensureStepId(s, idx), text: String(s.text || "").trim(), start, end, due: end, owner: String(s.owner || "").trim(), dependsOn: s.dependsOn ? String(s.dependsOn) : "", done: Boolean(s.done), milestone: Boolean(s.milestone), waiting: String(s.waiting || ""), comments: Array.isArray(s.comments) ? s.comments : [] };
   }
 
   function getBlockingDependency(steps, stepIdx) {
@@ -1977,7 +1999,7 @@ window.openProjectFormModal = function() {
       id: tplId, name, importance: document.getElementById("pImportance").value,
       isCollaborative: Boolean(document.getElementById("pIsCollab")?.checked),
       details: document.getElementById("pDetails").value.trim(),
-      steps: draftSteps.map((s, i) => ({ id: s.id || `step_${i}`, text: s.text, start: s.start || "", end: s.end || "", owner: s.owner || "", dependsOn: s.dependsOn || "", done: false }))
+      steps: draftSteps.map((s, i) => ({ id: s.id || `step_${i}`, text: s.text, start: s.start || "", end: s.end || "", owner: s.owner || "", dependsOn: s.dependsOn || "", milestone: Boolean(s.milestone), done: false }))
     };
     isSyncing = true; updateSyncBadge();
     await setDoc(doc(db, "users", currentUser.uid, "templates", String(tplId)), tpl);
@@ -2171,7 +2193,7 @@ window.openProjectFormModal = function() {
     const out = { ...theirs };
     const labels = { name: "nom", importance: "priorité", isCollaborative: "mode collaboratif", start: "date de début", end: "date de fin", details: "description" };
     for (const [key, label] of Object.entries(labels)) out[key] = pick(label, base[key], mine[key], theirs[key]);
-    const stepKeys = ["text", "start", "end", "owner", "dependsOn", "done"];
+    const stepKeys = ["text", "start", "end", "owner", "dependsOn", "done", "milestone"];
     const byId = list => new Map(list.map(st => [String(st.id), st]));
     const B = byId(base.steps), M = byId(mine.steps), T = byId(theirs.steps);
     const changed = (a, b) => stepKeys.some(k => !same(a[k], b[k]));
@@ -2247,12 +2269,14 @@ window.openProjectFormModal = function() {
     document.getElementById("stepStart").value = st.start || "";
     document.getElementById("stepEnd").value = st.end || "";
     document.getElementById("stepOwner").value = st.owner || "";
+    document.getElementById("stepMilestone").checked = st.milestone;
     syncStepEditorButton(); syncDependencySelect();
     document.getElementById("stepDependsOn").value = st.dependsOn || "";
     renderDraftSteps(); document.getElementById("stepInput").focus();
   };
 
   window.cancelDraftStepEdit = function() {
+    document.getElementById("stepMilestone").checked = false;
     editingDraftStepIdx = null;
     ["stepInput", "stepStart", "stepEnd", "stepOwner", "stepDependsOn"].forEach(id => { const el = document.getElementById(id); if (el) el.value = ""; });
     syncStepEditorButton(); syncStepDefaultDates(); syncDependencySelect(); renderDraftSteps();
@@ -2267,12 +2291,13 @@ window.openProjectFormModal = function() {
     const depId = depInput ? depInput.value : "";
     if (editingDraftStepIdx !== null && draftSteps[editingDraftStepIdx]) {
       const current = draftSteps[editingDraftStepIdx];
-      draftSteps[editingDraftStepIdx] = { ...current, id: current.id || `step_${editingDraftStepIdx}_${Date.now()}`, text: val, start: stStart, end: stEnd, due: stEnd, owner: ownerInput.value.trim() || '', dependsOn: depId };
+      draftSteps[editingDraftStepIdx] = { ...current, id: current.id || `step_${editingDraftStepIdx}_${Date.now()}`, text: val, start: stStart, end: stEnd, due: stEnd, owner: ownerInput.value.trim() || '', dependsOn: depId, milestone: document.getElementById('stepMilestone').checked };
       editingDraftStepIdx = null;
     } else {
-      draftSteps.push({ id: `step_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`, text: val, start: stStart, end: stEnd, due: stEnd, owner: ownerInput.value.trim() || '', dependsOn: depId, done: false });
+      draftSteps.push({ id: `step_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`, text: val, start: stStart, end: stEnd, due: stEnd, owner: ownerInput.value.trim() || '', dependsOn: depId, done: false, milestone: document.getElementById('stepMilestone').checked });
     }
     input.value = ''; startInput.value = ''; endInput.value = ''; ownerInput.value = ''; if (depInput) depInput.value = '';
+    document.getElementById('stepMilestone').checked = false;
     syncStepEditorButton(); syncStepDefaultDates(); syncDependencySelect(); renderDraftSteps();
   };
 
@@ -2294,7 +2319,8 @@ window.openProjectFormModal = function() {
   function formatStepRange(s) {
     const st = normalizeStep(s);
     if (!st.start && !st.end) return "";
-    return (!st.start || st.start === st.end) ? `📅 ${formatFr(st.end || st.start)}` : `📅 ${formatFr(st.start)} → ${formatFr(st.end)}`;
+    const days = st.start && st.end && st.start < st.end ? ` · ${workDays(st.start, st.end)} j ouvrés` : "";
+    return (st.milestone ? "◆ Jalon · " : "") + ((!st.start || st.start === st.end) ? `📅 ${formatFr(st.end || st.start)}` : `📅 ${formatFr(st.start)} → ${formatFr(st.end)}`) + days;
   }
 
   function renderDraftSteps() {
@@ -2346,6 +2372,7 @@ window.openProjectFormModal = function() {
       }
       if (!saved) return;
     } else {
+      payload.baseline = makeBaseline(payload);
       await persistProject(payload, currentUser.uid);
     }
     if (isCollaborative && projectScope !== "collab") switchProjectScope("collab");
@@ -2357,7 +2384,7 @@ window.openProjectFormModal = function() {
     if (!currentUser) return;
     const p = projects.find(x => String(x.id) === String(id)); if (!p) return;
     const cloned = {
-      ...stripInternalFields(JSON.parse(JSON.stringify(p))), id: Date.now(), name: `${p.name} (Copie)`, done: false,
+      ...stripInternalFields(JSON.parse(JSON.stringify(p))), id: Date.now(), name: `${p.name} (Copie)`, done: false, weather: null, baseline: null, risks: [], minutes: [],
       isCollaborative: false, sharedWith: [], sharedEditors: [],
       steps: (p.steps || []).map((s, idx) => ({ ...normalizeStep(s, p.start, p.end, idx), done: false, waiting: "", comments: [] })),
       history: addHistoryEntry({}, `Dupliqué depuis "${p.name}"`)
@@ -2518,7 +2545,7 @@ window.removeShareMember = async function(rawId, rawEmail) {
 
   function refreshProjectModal(projId) {
     const box = document.getElementById('modalContent');
-    if (document.getElementById('detailModal').classList.contains('open') && box.dataset.projectId === String(projId) && !box.querySelector('#projectForm')) openProjectModal(projId);
+    if (document.getElementById('detailModal').classList.contains('open') && box.dataset.projectId === String(projId) && !window.modalIsDirty()) openProjectModal(projId);
   }
 
   function findStep(rawProj, rawStep) {
@@ -2570,7 +2597,7 @@ window.removeShareMember = async function(rawId, rawEmail) {
   function stepExtrasHtml(p, s, canEdit) {
     const args = `'${encodeArg(p.id)}', '${encodeArg(s.id)}'`, comments = getStepComments(p, s), open = openComments.has(`${p.id}|${s.id}`);
     const list = comments.map(c => `<div class="chat-msg"><div class="chat-msg-meta"><span>${escapeHtml(c.author)}</span><span>${escapeHtml(c.date)}</span></div>${linkify(c.text)}</div>`).join('');
-    return `<div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:6px; align-items:center;">${s.waiting && !s.done ? `<span class="badge badge-wait">⏸ En attente : ${escapeHtml(s.waiting)}</span>` : ''}${canEdit && !s.done ? `<button type="button" class="btn-outline btn-xs" onclick="toggleWaiting(${args})">${s.waiting ? '▶ Reprendre' : '⏸ Attente'}</button>` : ''}<button type="button" class="btn-outline btn-xs" onclick="toggleComments(${args})">💬 ${comments.length}</button></div>${open ? `<div class="modal-step-edit-box">${list || '<span class="step-tag">Aucun commentaire.</span>'}<form class="step-meta-row" onsubmit="addComment(event, ${args})"><input type="text" placeholder="Décision, note ou lien https://..." required /><button type="submit" class="btn-primary btn-xs">Ajouter</button></form></div>` : ''}`;
+    return `<div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:6px; align-items:center;">${s.waiting && !s.done ? `<span class="badge badge-wait">⏸ En attente : ${escapeHtml(s.waiting)}</span>` : ''}${canEdit && !s.done ? `<button type="button" class="btn-outline btn-xs" onclick="toggleWaiting(${args})">${s.waiting ? '▶ Reprendre' : '⏸ Attente'}</button><button type="button" class="btn-outline btn-xs" onclick="postponeStep(${args})" title="Décaler l\'échéance">+5 j ouvrés</button>` : ''}<button type="button" class="btn-outline btn-xs" onclick="toggleComments(${args})">💬 ${comments.length}</button></div>${open ? `<div class="modal-step-edit-box">${list || '<span class="step-tag">Aucun commentaire.</span>'}<form class="step-meta-row" onsubmit="addComment(event, ${args})"><input type="text" placeholder="Décision, note ou lien https://..." required /><button type="submit" class="btn-primary btn-xs">Ajouter</button></form></div>` : ''}`;
   }
 
   window.addQuickStep = async function(e, rawProj) {
@@ -2579,7 +2606,7 @@ window.removeShareMember = async function(rawId, rawEmail) {
     if (!currentUser || !p || !canEditProject(p)) return;
     const text = document.getElementById('quickText').value.trim(); if (!text) return;
     const today = toIso(new Date()), end = document.getElementById('quickEnd').value || (p.end > today ? p.end : today);
-    const step = normalizeStep({ id: `step_${Date.now()}`, text, start: end < today ? end : today, end, owner: document.getElementById('quickOwner').value }, p.start, p.end);
+    const step = normalizeStep({ id: `step_${Date.now()}`, text, start: end < today ? end : today, end, owner: document.getElementById('quickOwner').value, milestone: document.getElementById('quickMilestone').checked }, p.start, p.end);
     if (!(await updateProject(p, latest => ({ ...latest, done: false, steps: [...latest.steps, step], history: addHistoryEntry(latest, `Étape ajoutée : "${text}"`) })))) return;
     refreshProjectModal(projId);
   };
@@ -2590,7 +2617,7 @@ window.removeShareMember = async function(rawId, rawEmail) {
     const elapsed = (Date.parse(today) - Date.parse(p.start)) / (Date.parse(p.end) - Date.parse(p.start)) * 100;
     return elapsed - getProgress(p) >= 20;
   }
-  function riskBadge(p) { return isAtRisk(p) ? `<span class="badge badge-risk" title="L'avancement a au moins 20 points de retard sur le temps écoulé">📉 À risque</span>` : ''; }
+  function riskBadge(p) { return weatherBadge(p) + (isAtRisk(p) ? `<span class="badge badge-risk" title="L'avancement a au moins 20 points de retard sur le temps écoulé">📉 À risque</span>` : ''); }
   function addDays(iso, n) { const d = new Date(`${iso}T12:00:00`); d.setDate(d.getDate() + n); return toIso(d); }
   function dayGap(a, b) { return Math.round((Date.parse(b) - Date.parse(a)) / 86400000); }
 
@@ -2601,7 +2628,7 @@ window.removeShareMember = async function(rawId, rawEmail) {
     try {
       await setDoc(doc(db, "users", currentUser.uid, "templates", String(id)), {
         id, name, importance: p.importance, isCollaborative: false, details: p.details || "", duration: dayGap(p.start, p.end),
-        steps: p.steps.map(s => ({ id: s.id, text: s.text, owner: s.owner, dependsOn: s.dependsOn, startOffset: dayGap(p.start, s.start || p.start), endOffset: dayGap(p.start, s.end || p.end) }))
+        steps: p.steps.map(s => ({ id: s.id, text: s.text, owner: s.owner, dependsOn: s.dependsOn, milestone: s.milestone, startOffset: dayGap(p.start, s.start || p.start), endOffset: dayGap(p.start, s.end || p.end) }))
       });
       alert(`Modèle "${name}" enregistré !`);
     } catch { alert("Impossible d'enregistrer le modèle."); }
@@ -2640,15 +2667,14 @@ window.removeShareMember = async function(rawId, rawEmail) {
 
   window.switchView = function(view) {
     if (view !== 'gantt') hideGanttStepTooltip();
-    document.getElementById('tabDash').classList.toggle('active', view === 'dashboard');
-    document.getElementById('tabGantt').classList.toggle('active', view === 'gantt');
-    document.getElementById('tabKanban').classList.toggle('active', view === 'kanban');
-    document.getElementById('tabList').classList.toggle('active', view === 'list');
-    document.getElementById('dashboardView').style.display = view === 'dashboard' ? 'block' : 'none';
-    document.getElementById('ganttView').style.display = view === 'gantt' ? 'block' : 'none';
-    document.getElementById('kanbanView').style.display = view === 'kanban' ? 'block' : 'none';
-    document.getElementById('listView').style.display = view === 'list' ? 'block' : 'none';
-    document.getElementById('calNav').style.visibility = view === 'gantt' ? 'visible' : 'hidden';
+    const views = { dashboard: ['tabDash', 'dashboardView'], load: ['tabLoad', 'loadView'], risks: ['tabRisks', 'risksView'], gantt: ['tabGantt', 'ganttView'], kanban: ['tabKanban', 'kanbanView'], list: ['tabList', 'listView'], meet: ['tabMeet', 'meetView'], report: ['tabReport', 'reportView'] };
+    for (const [key, [tab, box]] of Object.entries(views)) {
+      document.getElementById(tab).classList.toggle('active', key === view);
+      document.getElementById(box).style.display = key === view ? 'block' : 'none';
+    }
+    document.body.dataset.view = view;
+    document.getElementById('calNav').parentElement.style.display = view === 'gantt' ? 'flex' : 'none';
+    document.getElementById('calNav').style.visibility = 'visible';
     if (view === 'gantt') renderGantt();
   };
 
@@ -2730,17 +2756,17 @@ window.removeShareMember = async function(rawId, rawEmail) {
     const dayLetters = ['D', 'L', 'M', 'M', 'J', 'V', 'S'];
 
     let headerCells = `<div class="gantt-proj-col">Projet & Étapes</div>`;
-    for (const dt of days) { const iso = toIso(dt); headerCells += `<div class="gantt-day-cell ${dt.getDay() === 0 || dt.getDay() === 6 ? 'weekend' : ''} ${iso === todayStr ? 'today-col' : ''}"><span>${dayLetters[dt.getDay()]}</span><strong>${dt.getDate()}</strong></div>`; }
+    for (const dt of days) { const iso = toIso(dt); headerCells += `<div class="gantt-day-cell ${isOffDay(toIso(dt)) ? 'weekend' : ''} ${iso === todayStr ? 'today-col' : ''}"><span>${dayLetters[dt.getDay()]}</span><strong>${dt.getDate()}</strong></div>`; }
 
     const sorted = [...visibleProjects].sort((a, b) => a.start.localeCompare(b.start));
     if (!sorted.length) { container.innerHTML = `<div style="padding:32px; text-align:center; color:var(--ink-soft);">Aucun projet correspondant aux filtres.</div>`; return; }
 
-    const makeBgCells = () => days.map(dt => { const iso = toIso(dt); return `<div class="gantt-bg-cell ${dt.getDay() === 0 || dt.getDay() === 6 ? 'weekend' : ''} ${iso === todayStr ? 'today-col' : ''}"></div>`; }).join("");
+    const makeBgCells = () => days.map(dt => { const iso = toIso(dt); return `<div class="gantt-bg-cell ${isOffDay(toIso(dt)) ? 'weekend' : ''} ${iso === todayStr ? 'today-col' : ''}"></div>`; }).join("");
 
     const rowsHtml = sorted.map(p => {
       const prog = getProgress(p), late = isProjectLate(p), theme = getImpTheme(p.importance), steps = p.steps || [], overlaps = getOverlappingStepIndices(steps), isExpanded = expandedGanttProjects.has(String(p.id));
       const projBarHtml = buildBarHtml(p.start, p.end, rangeStartIso, rangeEndIso, days, totalDays, prog, late ? '#dc2626' : theme.main, theme.light, theme.text, `${late ? '⏰ ' : ''}${escapeHtml(p.name)}`, `${prog}%`, '', `openProjectModal(${p.id})`);
-      const parentRow = `<div class="gantt-row project-parent" style="grid-template-columns:${colTemplate};"><div class="gantt-row-label" onclick="toggleGanttExpand('${p.id}')"><div class="gantt-row-title"><span>${steps.length ? (isExpanded ? '▾' : '▸') : '•'}</span><span>${escapeHtml(p.name)}</span>${overlaps.size ? `<span class="badge badge-overlap">🔀 ${overlaps.size}</span>` : ''}</div><div class="gantt-row-meta"><span style="color:${late ? '#dc2626' : theme.main}; font-weight:700;">${late ? '⏰ Retard' : '● ' + p.importance}</span><span>${steps.length} ét. · <strong>${prog}%</strong></span></div></div><div class="gantt-timeline-track" style="grid-column:2 / span ${totalDays}; grid-template-columns:repeat(${totalDays}, minmax(${minCellPx}px, 1fr));">${makeBgCells()}${projBarHtml}</div></div>`;
+      const parentRow = `<div class="gantt-row project-parent" style="grid-template-columns:${colTemplate};"><div class="gantt-row-label" onclick="toggleGanttExpand('${p.id}')"><div class="gantt-row-title"><span>${steps.length ? (isExpanded ? '▾' : '▸') : '•'}</span><span>${escapeHtml(p.name)}</span>${overlaps.size ? `<span class="badge badge-overlap">🔀 ${overlaps.size}</span>` : ''}</div><div class="gantt-row-meta"><span style="color:${late ? '#dc2626' : theme.main}; font-weight:700;">${late ? '⏰ Retard' : '● ' + p.importance}</span><span>${steps.length} ét. · <strong>${prog}%</strong></span></div></div><div class="gantt-timeline-track" style="grid-column:2 / span ${totalDays}; grid-template-columns:repeat(${totalDays}, minmax(${minCellPx}px, 1fr));">${makeBgCells()}${projBarHtml}${p.baseline ? buildBarHtml(p.baseline.start, p.baseline.end, rangeStartIso, rangeEndIso, days, totalDays, 0, '#64748b', '#94a3b8', '#fff', '', '', 'baseline-bar', '') : ''}</div></div>`;
       let stepRows = '';
       if (isExpanded && steps.length) {
         stepRows = packStepsIntoLanes(steps, p.start, p.end).map((lane, laneIdx) => {
@@ -2752,6 +2778,10 @@ window.removeShareMember = async function(rawId, rawEmail) {
             const rangeLabel = st.start ? (st.start === st.end ? formatFr(st.start) : `${formatFr(st.start)} → ${formatFr(st.end)}`) : "Dates non définies";
             const statusLabel = st.done ? "✅ Validée" : (sLate ? "⏰ En retard" : (isOv ? "🔀 Chevauchement" : "⚡ En cours"));
             const hoverAttrs = `onmouseenter="showGanttStepTooltip(event, '${encodeArg(st.text)}', '${encodeArg(rangeLabel)}', '${encodeArg(st.owner || '')}', '${encodeArg(statusLabel)}')" onmousemove="moveGanttStepTooltip(event)" onmouseleave="hideGanttStepTooltip()"`;
+            if (st.milestone) {
+              const at = days.findIndex(d => toIso(d) === st.end);
+              return at < 0 ? '' : `<div class="gantt-milestone" onclick="toggleStep(${p.id}, ${idx})" ${hoverAttrs} style="left:${((at + 0.5) / totalDays) * 100}%; background:${stepColor};"></div>`;
+            }
             return buildBarHtml(st.start, st.end, rangeStartIso, rangeEndIso, days, totalDays, st.done ? 100 : 35, stepColor, stepBg, stepText, `${st.done ? '✓ ' : ''}${escapeHtml(st.text)}`, st.owner ? escapeHtml(st.owner) : '', `step-bar ${isOv ? 'overlap-bar' : ''}`, `toggleStep(${p.id}, ${idx})`, hoverAttrs);
           }).join('');
           const laneTitles = lane.items.map(({ st, idx }) => `<span onclick="toggleStep(${p.id}, ${idx})" style="cursor:pointer; ${st.done ? 'text-decoration:line-through; opacity:0.75;' : ''}">${st.done ? '☑' : '☐'} ${escapeHtml(st.text)}</span>`).join(' · ');
@@ -2802,7 +2832,8 @@ window.removeShareMember = async function(rawId, rawEmail) {
     }).join('');
     parkProjectForm();
     document.getElementById('modalContent').dataset.projectId = String(p.id);
-    document.getElementById('modalContent').innerHTML = `<div style="display:flex; justify-content:space-between; align-items:start; gap:10px;"><div><div class="badges-row"><span class="badge imp-${p.importance}">${p.importance}</span><span class="badge ${isCollab ? 'badge-shared' : 'badge-solo'}">${isCollab ? '🤝 Collaboratif' : '👤 Solo'}</span>${late ? `<span class="badge badge-late">⏰ Retard</span>` : ''}${riskBadge(p)}</div><h2 style="margin-top:6px;">${escapeHtml(p.name)}</h2><p style="font-size:0.85rem; color:var(--ink-soft);">📅 ${formatFr(p.start)} → ${formatFr(p.end)}</p></div><button class="btn-outline" onclick="closeModal()">✕</button></div>${p.details ? `<p style="margin:14px 0; background:var(--surface-muted); padding:12px; border-radius:8px;">${escapeHtml(p.details)}</p>` : ''}<div class="progress-wrap"><div class="progress-head"><span>Avancement</span><span class="mono">${prog}%</span></div><div class="progress-track"><div class="progress-fill" style="width:${prog}%; background:${color};"></div></div></div><div class="modal-steps-list">${stepsHtml || `<p style="font-size:0.82rem; color:var(--ink-soft);">Aucune étape.</p>`}</div>${canEdit ? `<form class="step-editor" onsubmit="addQuickStep(event, '${encodeArg(p.id)}')"><input type="text" id="quickText" placeholder="Ajouter une étape..." required /><div class="step-meta-row"><input type="date" id="quickEnd" title="Échéance" /><input type="text" id="quickOwner" list="ownersList" placeholder="Responsable" /><button type="submit" class="btn-primary btn-xs">+ Ajouter</button></div></form>` : ''}${hist.length ? `<div class="history-box" style="margin-bottom:16px;"><strong>🕒 Historique</strong><ul class="history-list" style="max-height:130px;">${hist.map(h => `<li>• <strong>${escapeHtml(h.date)}</strong> — ${escapeHtml(h.text)}</li>`).join('')}</ul></div>` : ''}<div style="display:flex; justify-content:flex-end; gap:8px; border-top:1px solid var(--line); padding-top:14px; flex-wrap:wrap;">${doneButtonHtml(p)}${isCollab ? `<button class="btn-outline" onclick="closeModal(); openFloatingChatForProject('${escapeHtml(getProjectChatKey(p))}');">💬 Messagerie</button>` : ''}${isOwner ? `<button class="btn-outline" onclick="openShareModal('${encodeArg(p.id)}')">Partager</button>` : ''}<button class="btn-outline" onclick="cloneProject(${p.id}); closeModal();">Cloner</button><button class="btn-outline" onclick="saveProjectAsTemplate('${encodeArg(p.id)}')">📑 Modèle</button>${isOwner ? `<button class="btn-danger" onclick="deleteProject(${p.id})">Supprimer</button>` : ''}${canEdit ? `<button class="btn-primary" onclick="editProject(${p.id})">Modifier</button>` : ''}</div>`;
+    document.getElementById('modalContent').innerHTML = `<div style="display:flex; justify-content:space-between; align-items:start; gap:10px;"><div><div class="badges-row"><span class="badge imp-${p.importance}">${p.importance}</span><span class="badge ${isCollab ? 'badge-shared' : 'badge-solo'}">${isCollab ? '🤝 Collaboratif' : '👤 Solo'}</span>${late ? `<span class="badge badge-late">⏰ Retard</span>` : ''}${riskBadge(p)}</div><h2 style="margin-top:6px;">${escapeHtml(p.name)}</h2><p style="font-size:0.85rem; color:var(--ink-soft);">📅 ${formatFr(p.start)} → ${formatFr(p.end)}</p></div><button class="btn-outline" onclick="closeModal()">✕</button></div>${p.details ? `<p style="margin:14px 0; background:var(--surface-muted); padding:12px; border-radius:8px;">${escapeHtml(p.details)}</p>` : ''}<div class="progress-wrap"><div class="progress-head"><span>Avancement</span><span class="mono">${prog}%</span></div><div class="progress-track"><div class="progress-fill" style="width:${prog}%; background:${color};"></div></div></div><div class="modal-steps-list">${stepsHtml || `<p style="font-size:0.82rem; color:var(--ink-soft);">Aucune étape.</p>`}</div>${canEdit ? `<form class="step-editor" onsubmit="addQuickStep(event, '${encodeArg(p.id)}')"><input type="text" id="quickText" placeholder="Ajouter une étape..." required /><div class="step-meta-row"><input type="date" id="quickEnd" title="Échéance" /><input type="text" id="quickOwner" list="ownersList" placeholder="Responsable" /><label style="white-space:nowrap; margin:0;"><input type="checkbox" id="quickMilestone" /> ◆</label><button type="submit" class="btn-primary btn-xs">+ Ajouter</button></div></form>` : ''}${hist.length ? `<div class="history-box" style="margin-bottom:16px;"><strong>🕒 Historique</strong><ul class="history-list" style="max-height:130px;">${hist.map(h => `<li>• <strong>${escapeHtml(h.date)}</strong> — ${escapeHtml(h.text)}</li>`).join('')}</ul></div>` : ''}<div style="display:flex; justify-content:flex-end; gap:8px; border-top:1px solid var(--line); padding-top:14px; flex-wrap:wrap;">${doneButtonHtml(p)}${isCollab ? `<button class="btn-outline" onclick="closeModal(); openFloatingChatForProject('${escapeHtml(getProjectChatKey(p))}');">💬 Messagerie</button>` : ''}${isOwner ? `<button class="btn-outline" onclick="openShareModal('${encodeArg(p.id)}')">Partager</button>` : ''}<button class="btn-outline" onclick="cloneProject(${p.id}); closeModal();">Cloner</button><button class="btn-outline" onclick="saveProjectAsTemplate('${encodeArg(p.id)}')">📑 Modèle</button>${isOwner ? `<button class="btn-danger" onclick="deleteProject(${p.id})">Supprimer</button>` : ''}${canEdit ? `<button class="btn-primary" onclick="editProject(${p.id})">Modifier</button>` : ''}</div>`;
+    decorateModal(p);
     document.getElementById('detailModal').classList.add('open');
   };
 
@@ -2851,7 +2882,7 @@ window.removeShareMember = async function(rawId, rawEmail) {
         for (const raw of list) {
           if (!raw?.name) continue;
           const pStart = raw.start || toIso(new Date()), pEnd = raw.end || pStart;
-          await persistProject({ id: raw.id ? Number(raw.id) : Date.now() + count, name: String(raw.name).trim(), importance: ["Critique", "Haute", "Normale", "Basse"].includes(raw.importance) ? raw.importance : "Normale", isCollaborative: Boolean(raw.isCollaborative), start: pStart, end: pEnd, details: String(raw.details || "").trim(), done: Boolean(raw.done), steps: Array.isArray(raw.steps) ? raw.steps.map((s, idx) => normalizeStep(s, pStart, pEnd, idx)).filter(s => s.text) : [], sharedWith: raw.sharedWith || [], sharedEditors: raw.sharedEditors || [], history: raw.history?.length ? raw.history : addHistoryEntry({}, `Importé : ${raw.name}`) }, currentUser.uid);
+          await persistProject({ id: raw.id ? Number(raw.id) : Date.now() + count, name: String(raw.name).trim(), importance: ["Critique", "Haute", "Normale", "Basse"].includes(raw.importance) ? raw.importance : "Normale", isCollaborative: Boolean(raw.isCollaborative), start: pStart, end: pEnd, details: String(raw.details || "").trim(), done: Boolean(raw.done), weather: raw.weather || null, baseline: raw.baseline || null, risks: raw.risks || [], minutes: raw.minutes || [], steps: Array.isArray(raw.steps) ? raw.steps.map((s, idx) => normalizeStep(s, pStart, pEnd, idx)).filter(s => s.text) : [], sharedWith: raw.sharedWith || [], sharedEditors: raw.sharedEditors || [], history: raw.history?.length ? raw.history : addHistoryEntry({}, `Importé : ${raw.name}`) }, currentUser.uid);
           count++;
         }
         alert(`${count} projet(s) importé(s) !`);
@@ -2873,12 +2904,162 @@ window.removeShareMember = async function(rawId, rawEmail) {
   function toIso(dt) { return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`; }
   function formatFr(iso) { if (!iso) return ""; const [y, m, d] = iso.split('-'); return `${d}/${m}/${y}`; }
   function escapeHtml(str) { return String(str || '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m])); }
-  function renderAll() { renderKPIs(); renderDashboard(); renderGantt(); renderKanban(); renderProjectList(); }
+  function renderAll() { renderKPIs(); renderDashboard(); renderGantt(); renderKanban(); renderProjectList(); renderLoad(); renderRisks(); renderMeetings(); renderReport(); }
   window.renderAll = renderAll;
 
   ["filterSearch", "filterOwner", "filterPriority", "filterStatus"].forEach(id => document.getElementById(id)?.addEventListener(id === "filterSearch" ? "input" : "change", renderAll));
   document.getElementById("ganttContainer")?.addEventListener("scroll", hideGanttStepTooltip);
   window.addEventListener("scroll", hideGanttStepTooltip, true);
+
+  // ───────── Outils chef de projet ─────────
+  const WEATHER = { vert: ["🟢", "Sous contrôle"], orange: ["🟠", "À surveiller"], rouge: ["🔴", "En difficulté"] };
+  const holidayCache = new Map();
+  function frenchHolidays(y) {
+    if (holidayCache.has(y)) return holidayCache.get(y);
+    const a = y % 19, b = Math.floor(y / 100), c = y % 100, d = Math.floor(b / 4), e = b % 4, f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3);
+    const h = (19 * a + b - d - g + 15) % 30, i = Math.floor(c / 4), k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451);
+    const month = Math.floor((h + l - 7 * m + 114) / 31), day = ((h + l - 7 * m + 114) % 31) + 1;
+    const easter = toIso(new Date(y, month - 1, day));
+    const set = new Set(["01-01", "05-01", "05-08", "07-14", "08-15", "11-01", "11-11", "12-25"].map(x => `${y}-${x}`));
+    [1, 39, 50].forEach(n => set.add(addDays(easter, n)));
+    holidayCache.set(y, set);
+    return set;
+  }
+  function isOffDay(iso) { const day = new Date(`${iso}T12:00:00`).getDay(); return day === 0 || day === 6 || frenchHolidays(Number(iso.slice(0, 4))).has(iso); }
+  function workDays(start, end) { let n = 0; for (let d = start, i = 0; d <= end && i < 1500; d = addDays(d, 1), i++) if (!isOffDay(d)) n++; return n; }
+  function addWorkDays(iso, n) { let d = iso; while (n > 0) { d = addDays(d, 1); if (!isOffDay(d)) n--; } return d; }
+
+  function makeBaseline(p) { return { date: toIso(new Date()), start: p.start, end: p.end, steps: Object.fromEntries((p.steps || []).map(s => [s.id, { start: s.start, end: s.end }])) }; }
+  function slipText(planned, actual) { if (!planned || !actual) return ""; const n = dayGap(planned, actual); return n ? `${n > 0 ? "+" : ""}${n} j` : "à l'heure"; }
+  function weatherBadge(p) { const w = p.weather && WEATHER[p.weather.color]; return w ? `<span class="badge badge-solo" title="${escapeHtml(p.weather.note || "")}">${w[0]} ${w[1]}</span>` : ""; }
+  const openRisks = p => (p.risks || []).filter(r => !r.closed);
+  const uid = prefix => `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+  const emptyBox = text => `<div class="dash-card" style="text-align:center; color:var(--ink-soft);">${text}</div>`;
+
+  async function changeProject(rawId, message, change) {
+    const id = decodeURIComponent(String(rawId)), p = projects.find(x => String(x.id) === id);
+    if (!p || !canEditProject(p)) return false;
+    const ok = await updateProject(p, latest => ({ ...change(latest), history: addHistoryEntry(latest, message) }));
+    if (ok) openProjectModal(id);
+    return ok;
+  }
+  const field = (form, name) => (form.elements[name]?.value || "").trim();
+
+  window.saveWeather = (e, id) => { e.preventDefault(); const f = e.target;
+    const weather = { color: field(f, "color"), note: field(f, "note"), next: field(f, "next"), date: toIso(new Date()) };
+    changeProject(id, `Météo : ${WEATHER[weather.color][1]}`, p => ({ ...p, weather })); };
+  window.freezeBaseline = id => { if (confirm("Prendre les dates actuelles comme nouveau planning de référence ?")) changeProject(id, "Planning de référence figé", p => ({ ...p, baseline: makeBaseline(p) })); };
+  window.addRisk = (e, id) => { e.preventDefault(); const f = e.target;
+    const risk = { id: uid("risk"), type: field(f, "type"), severity: field(f, "severity"), text: field(f, "text"), owner: field(f, "owner"), action: field(f, "action"), closed: false };
+    if (risk.text) changeProject(id, `${risk.type} ajouté : "${risk.text}"`, p => ({ ...p, risks: [...(p.risks || []), risk] })); };
+  window.toggleRisk = (id, riskId) => changeProject(id, "Risque ou problème mis à jour", p => ({ ...p, risks: (p.risks || []).map(r => r.id === riskId ? { ...r, closed: !r.closed } : r) }));
+  window.addActionRow = button => { const row = button.previousElementSibling.querySelector(".action-row").cloneNode(true); row.querySelectorAll("input").forEach(i => i.value = ""); button.previousElementSibling.appendChild(row); };
+  window.addMinutes = (e, id) => { e.preventDefault(); const f = e.target;
+    const meeting = { id: uid("cr"), date: field(f, "date"), title: field(f, "title"), attendees: field(f, "attendees"), notes: field(f, "notes") };
+    const actions = Array.from(f.querySelectorAll(".action-row")).map(row => {
+      const [text, owner, end] = Array.from(row.querySelectorAll("input")).map(i => i.value.trim());
+      return text ? { text, owner, end } : null;
+    }).filter(Boolean);
+    changeProject(id, `Compte rendu "${meeting.title}" (${actions.length} action(s))`, p => {
+      const added = actions.map(a => { const end = a.end || addWorkDays(meeting.date, 5);
+        return normalizeStep({ id: uid("step"), text: a.text, owner: a.owner, start: meeting.date < end ? meeting.date : end, end }, p.start, p.end); });
+      const end = added.reduce((max, s) => s.end > max ? s.end : max, p.end);
+      return { ...p, end, done: added.length ? false : Boolean(p.done), steps: [...p.steps, ...added], minutes: [{ ...meeting, actions: added.map(s => s.text) }, ...(p.minutes || [])] };
+    });
+  };
+  window.postponeStep = (rawProj, rawStep) => {
+    const { projId, step } = findStep(rawProj, rawStep); if (!step) return;
+    const end = addWorkDays(step.end, 5);
+    updateStep(projId, step.id, { end, due: end }, `Étape "${step.text}" décalée de 5 jours ouvrés`);
+  };
+
+  function minutesHtml(m) {
+    return `<div class="chat-msg"><div class="chat-msg-meta"><strong>${escapeHtml(m.title)}</strong><span>${formatFr(m.date)}</span></div>${m.attendees ? `<div class="step-tag">Présents : ${escapeHtml(m.attendees)}</div>` : ""}<div style="white-space:pre-wrap;">${escapeHtml(m.notes)}</div>${m.actions?.length ? `<div class="step-tag">Actions : ${m.actions.map(escapeHtml).join(" · ")}</div>` : ""}</div>`;
+  }
+  function riskHtml(p, r, withProject) {
+    return `<div class="dash-item ${!r.closed && r.severity === "Forte" ? "late-step" : ""}" ${withProject ? `onclick="openProjectTab('${encodeArg(p.id)}', 'risks')"` : ""}><div><div class="dash-item-title">${r.closed ? "✓ " : ""}${escapeHtml(r.text)}</div><div class="dash-item-meta">${withProject ? `${escapeHtml(p.name)} · ` : ""}${escapeHtml(r.type)} · gravité ${escapeHtml(r.severity)}${r.owner ? ` · ${escapeHtml(r.owner)}` : ""}${r.action ? ` · Action : ${escapeHtml(r.action)}` : ""}</div></div>${!withProject && canEditProject(p) ? `<button type="button" class="btn-outline btn-xs" onclick="toggleRisk('${encodeArg(p.id)}', '${escapeHtml(r.id)}')">${r.closed ? "Rouvrir" : "Clore"}</button>` : ""}</div>`;
+  }
+
+  // Onglets de la fiche projet
+  let modalTab = "steps", modalTabProject = null;
+  window.showModalTab = tab => {
+    modalTab = tab;
+    document.querySelectorAll("#modalContent [data-pane]").forEach(el => el.hidden = el.dataset.pane !== tab);
+    document.querySelectorAll("#modalContent [data-tab]").forEach(el => el.classList.toggle("active", el.dataset.tab === tab));
+  };
+  window.openProjectTab = (rawId, tab) => { const id = decodeURIComponent(rawId); modalTabProject = id; modalTab = tab; openProjectModal(id); };
+  window.modalIsDirty = () => Boolean(document.querySelector("#modalContent #projectForm")) || Array.from(document.querySelectorAll("#modalContent input:not([type=checkbox]), #modalContent textarea")).some(el => el.value !== el.defaultValue);
+
+  function decorateModal(p) {
+    if (modalTabProject !== String(p.id)) { modalTab = "steps"; modalTabProject = String(p.id); }
+    const box = document.getElementById("modalContent"), list = box.querySelector(".modal-steps-list"), canEdit = canEditProject(p), id = encodeArg(p.id);
+    const stepsPane = document.createElement("div"); stepsPane.dataset.pane = "steps";
+    list.before(stepsPane);
+    [list, box.querySelector("form.step-editor"), box.querySelector(".history-box")].forEach(el => el && stepsPane.appendChild(el));
+    const w = p.weather || {}, base = p.baseline;
+    const slips = base ? p.steps.filter(s => base.steps?.[s.id]).map(s => `<div class="step-chip"><span>${escapeHtml(s.text)}<div class="step-chip-sub">Prévu ${formatFr(base.steps[s.id].end)} · actuel ${formatFr(s.end)}</div></span><strong>${slipText(base.steps[s.id].end, s.end)}</strong></div>`).join("") : "";
+    const follow = `<div data-pane="follow">${w.color ? `<p class="pm-note">${weatherBadge(p)} ${escapeHtml(w.note)}${w.next ? `<br><strong>Prochaine action :</strong> ${escapeHtml(w.next)}` : ""}<br><span class="step-tag">Mis à jour le ${formatFr(w.date)}</span></p>` : ""}
+      ${canEdit ? `<form class="step-editor" onsubmit="saveWeather(event, '${id}')"><label>Météo du projet</label><select name="color">${Object.entries(WEATHER).map(([k, v]) => `<option value="${k}" ${w.color === k ? "selected" : ""}>${v[0]} ${v[1]}</option>`).join("")}</select><input name="note" placeholder="La situation en une phrase" value="${escapeHtml(w.note || "")}" /><input name="next" placeholder="Prochaine action" value="${escapeHtml(w.next || "")}" /><button type="submit" class="btn-primary">Enregistrer la météo</button></form>` : ""}
+      <label>Planning initial et réel</label>${base ? `<p class="pm-note">Référence du ${formatFr(base.date)} : fin prévue le ${formatFr(base.end)}, fin actuelle le ${formatFr(p.end)} (<strong>${slipText(base.end, p.end)}</strong>)</p><div class="steps-draft">${slips}</div>` : `<p class="pm-note">Aucune référence enregistrée pour ce projet.</p>`}${canEdit ? `<button type="button" class="btn-outline" onclick="freezeBaseline('${id}')">📌 Figer le planning actuel</button>` : ""}</div>`;
+    const risks = `<div data-pane="risks"><div class="dash-list">${(p.risks || []).map(r => riskHtml(p, r, false)).join("") || `<p class="pm-note">Aucun risque ni problème.</p>`}</div>${canEdit ? `<form class="step-editor" style="margin-top:10px;" onsubmit="addRisk(event, '${id}')"><div class="row-2"><select name="type"><option>Risque</option><option>Problème</option></select><select name="severity"><option>Faible</option><option selected>Moyenne</option><option>Forte</option></select></div><input name="text" placeholder="Description" required /><input name="owner" list="ownersList" placeholder="Responsable" /><input name="action" placeholder="Action prévue" /><button type="submit" class="btn-primary">Ajouter</button></form>` : ""}</div>`;
+    const actionRow = `<div class="action-row"><input placeholder="Action" /><input list="ownersList" placeholder="Responsable" /><input type="date" title="Échéance" /></div>`;
+    const meet = `<div data-pane="meet">${canEdit ? `<form class="step-editor" onsubmit="addMinutes(event, '${id}')"><div class="row-2"><input type="date" name="date" value="${toIso(new Date())}" required /><input name="title" placeholder="Objet de la réunion" required /></div><input name="attendees" placeholder="Participants" /><textarea name="notes" rows="3" placeholder="Décisions et points abordés" required></textarea><div class="mini-lbl">Actions : elles deviennent des étapes (sans date : 5 jours ouvrés)</div><div>${actionRow}</div><button type="button" class="btn-outline btn-xs" onclick="addActionRow(this)">+ Action</button><button type="submit" class="btn-primary">Enregistrer le compte rendu</button></form>` : ""}<div class="dash-list">${(p.minutes || []).map(minutesHtml).join("") || `<p class="pm-note">Aucun compte rendu.</p>`}</div></div>`;
+    stepsPane.insertAdjacentHTML("afterend", follow + risks + meet);
+    stepsPane.insertAdjacentHTML("beforebegin", `<div class="view-tabs" style="margin:12px 0;">${[["steps", "Étapes"], ["follow", "Suivi"], ["risks", `Risques (${openRisks(p).length})`], ["meet", `Réunions (${(p.minutes || []).length})`]].map(([k, label]) => `<button type="button" class="view-tab" data-tab="${k}" onclick="showModalTab('${k}')">${label}</button>`).join("")}</div>`);
+    showModalTab(modalTab);
+  }
+
+  function renderLoad() {
+    const list = getFilteredProjects(), today = toIso(new Date());
+    const monday = addDays(today, -((new Date().getDay() + 6) % 7));
+    const weeks = Array.from({ length: 8 }, (_, i) => addDays(monday, i * 7));
+    const rows = new Map();
+    for (const p of list) for (const s of p.steps) {
+      if (s.done || !s.end) continue;
+      const name = s.owner || "Sans responsable", key = name.toLowerCase();
+      if (!rows.has(key)) rows.set(key, { name, late: 0, weeks: weeks.map(() => []) });
+      const row = rows.get(key);
+      if (s.end < today) row.late++;
+      else weeks.forEach((w, i) => { if ((s.start || s.end) <= addDays(w, 6) && s.end >= w) row.weeks[i].push(`${p.name} : ${s.text}`); });
+    }
+    const cell = n => n >= 4 ? "#fecaca" : n >= 2 ? "#fde68a" : n ? "#d1fae5" : "transparent";
+    document.getElementById("loadView").innerHTML = rows.size ? `<p class="pm-note">Nombre d'étapes ouvertes par semaine. Jaune à partir de 2, rouge à partir de 4.</p><div class="gantt-wrapper"><table class="pm-table"><tr><th>Responsable</th><th>En retard</th>${weeks.map(w => `<th>${formatFr(w).slice(0, 5)}</th>`).join("")}</tr>${Array.from(rows.values()).map(r => `<tr><th>${escapeHtml(r.name)}</th><td style="background:${r.late ? "#fecaca" : "transparent"}">${r.late || ""}</td>${r.weeks.map(w => `<td style="background:${cell(w.length)}" title="${escapeHtml(w.join("\n"))}">${w.length || ""}</td>`).join("")}</tr>`).join("")}</table></div>` : emptyBox("Aucune étape ouverte.");
+  }
+
+  function renderRisks() {
+    const rank = { Forte: 0, Moyenne: 1, Faible: 2 };
+    const all = getFilteredProjects().flatMap(p => openRisks(p).map(r => ({ p, r }))).sort((a, b) => rank[a.r.severity] - rank[b.r.severity]);
+    document.getElementById("risksView").innerHTML = all.length ? `<div class="dash-list" style="max-height:none;">${all.map(x => riskHtml(x.p, x.r, true)).join("")}</div>` : emptyBox("Aucun risque ouvert. Ouvrez un projet, onglet « Risques », pour en ajouter un.");
+  }
+
+  function renderMeetings() {
+    const list = getFilteredProjects(), all = list.flatMap(p => (p.minutes || []).map(m => ({ p, m }))).sort((a, b) => b.m.date.localeCompare(a.m.date));
+    const picker = `<select onchange="if(this.value) openProjectTab(this.value, 'meet')" style="margin-bottom:12px;"><option value="">📝 Nouveau compte rendu : choisir le projet…</option>${list.filter(canEditProject).map(p => `<option value="${encodeArg(p.id)}">${escapeHtml(p.name)}</option>`).join("")}</select>`;
+    document.getElementById("meetView").innerHTML = picker + (all.length ? `<div class="project-list">${all.map(x => `<div><div class="step-tag"><strong>${escapeHtml(x.p.name)}</strong></div>${minutesHtml(x.m)}</div>`).join("")}</div>` : emptyBox("Aucun compte rendu pour le moment."));
+  }
+
+  function renderReport() {
+    const today = toIso(new Date()), next = addDays(today, 7), since = addDays(today, -7);
+    const list = getFilteredProjects().filter(p => getProgress(p) < 100 || (p.minutes || []).some(m => m.date >= since));
+    const items = (title, arr) => arr.length ? `<div><strong>${title}</strong><ul>${arr.map(x => `<li>${x}</li>`).join("")}</ul></div>` : "";
+    const stepLine = s => `${escapeHtml(s.text)}${s.owner ? ` (${escapeHtml(s.owner)})` : ""} : ${formatFr(s.end)}${s.waiting ? `, en attente : ${escapeHtml(s.waiting)}` : ""}`;
+    document.getElementById("reportView").innerHTML = `<div class="views-header"><h2>Point hebdomadaire du ${formatFr(today)}</h2><button type="button" class="btn-outline no-print" onclick="window.print()">🖨️ Imprimer / PDF</button></div>${list.length ? list.map(p => `<div class="dash-card pm-report"><div class="dash-card-title"><span>${escapeHtml(p.name)}</span><span class="dash-sub">${getProgress(p)}% · fin ${formatFr(p.end)}</span></div><div class="badges-row">${riskBadge(p)}${isProjectLate(p) ? `<span class="badge badge-late">⏰ Retard</span>` : ""}</div>${p.weather?.note ? `<p>${escapeHtml(p.weather.note)}</p>` : ""}${p.weather?.next ? `<p><strong>Prochaine action :</strong> ${escapeHtml(p.weather.next)}</p>` : ""}${items("En retard", p.steps.filter(s => !s.done && s.end && s.end < today).map(stepLine))}${items("7 prochains jours", p.steps.filter(s => !s.done && s.end >= today && s.end <= next).map(stepLine))}${items("Risques et problèmes", openRisks(p).map(r => `${escapeHtml(r.text)} (${escapeHtml(r.severity)})`))}${items("Réunions des 7 derniers jours", (p.minutes || []).filter(m => m.date >= since).map(m => `${escapeHtml(m.title)} : ${escapeHtml(m.notes)}`))}</div>`).join("") : emptyBox("Aucun projet en cours.")}`;
+  }
+
+  window.exportIcs = () => {
+    const esc = v => String(v || "").replace(/\\/g, "\\\\").replace(/([,;])/g, "\\$1").replace(/\r?\n/g, "\\n");
+    const stamp = new Date().toISOString().replace(/[-:]|\.\d{3}/g, ""), events = [];
+    const add = (key, date, title) => events.push("BEGIN:VEVENT", `UID:${key}@harkpilot`, `DTSTAMP:${stamp}`, `DTSTART;VALUE=DATE:${date.replace(/-/g, "")}`, `DTEND;VALUE=DATE:${addDays(date, 1).replace(/-/g, "")}`, `SUMMARY:${esc(title)}`, "END:VEVENT");
+    for (const p of getScopeProjects()) {
+      if (getProgress(p) >= 100) continue;
+      if (p.end) add(`p-${p.id}`, p.end, `🏁 Fin : ${p.name}`);
+      for (const s of p.steps) if (!s.done && s.end) add(`p-${p.id}-${s.id}`, s.end, `${s.milestone ? "◆ " : ""}${s.text} (${p.name})`);
+    }
+    if (!events.length) { alert("Aucune échéance à exporter."); return; }
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//HarkPilot//FR", ...events, "END:VCALENDAR"].join("\r\n")], { type: "text/calendar;charset=utf-8" }));
+    a.download = `harkpilot_${toIso(new Date())}.ics`; a.click();
+  };
 
   setDefaultDates(); syncStepEditorButton(); syncStepDefaultDates(); syncDependencySelect();
 </script>
