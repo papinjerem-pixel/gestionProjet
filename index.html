@@ -563,7 +563,7 @@
     /* Grille de travail */
     .workspace-grid {
       display: grid;
-      grid-template-columns: 356px 1fr;
+      grid-template-columns: minmax(0, 1fr);
       gap: 18px;
       padding: 18px 22px 36px;
       align-items: start;
@@ -1007,6 +1007,7 @@
     .modal-step-toggle { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin: 0; cursor: pointer; font-size: 0.82rem; }
     .modal-step-toggle.done .step-main-label { text-decoration: line-through; opacity: 0.7; }
     .modal-step-edit-box { margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--line); display: flex; flex-direction: column; gap: 8px; }
+    #modalContent > .composer-panel { border: none; box-shadow: none; padding: 0; }
   </style>
 </head>
 <body>
@@ -1079,6 +1080,10 @@
           <span class="brand-name">HarkPilot</span>
         </div>
       </div>
+    </div>
+
+    <div class="rail-section">
+      <button type="button" class="btn-primary" style="width:100%;" onclick="openProjectFormModal(); closeMobileRail();">+ Nouveau projet</button>
     </div>
 
     <div class="rail-section">
@@ -1167,91 +1172,6 @@
     </section>
 
     <div class="workspace-grid">
-      <section class="panel composer-panel">
-        <div class="panel-head">
-          <h2 id="formTitle">➕ Nouveau Projet</h2>
-          <button type="button" class="btn-outline btn-xs" id="btnCancelEdit" style="display:none;" onclick="resetForm()">Annuler</button>
-        </div>
-
-        <form id="projectForm" onsubmit="saveProject(event)">
-          <input type="hidden" id="editId" value="" />
-
-          <div class="form-group">
-            <label for="pName">Nom du projet *</label>
-            <input type="text" id="pName" required placeholder="Ex. Déploiement WMS site ES1" />
-          </div>
-
-          <div class="form-group">
-            <label for="pImportance">Priorité</label>
-            <select id="pImportance">
-              <option value="Critique">Critique</option>
-              <option value="Haute">Haute</option>
-              <option value="Normale" selected>Normale</option>
-              <option value="Basse">Basse</option>
-            </select>
-          </div>
-
-          <div class="collab-box">
-            <label class="collab-label" for="pIsCollab">
-              <input type="checkbox" id="pIsCollab" />
-              <span>🤝 Marquer comme projet collaboratif</span>
-            </label>
-            <div class="collab-hint">Active l'onglet Collaboratifs et la messagerie d'équipe.</div>
-          </div>
-
-          <div class="row-2 form-group">
-            <div>
-              <label for="pStart">Date de début *</label>
-              <input type="date" id="pStart" required onchange="syncStepDefaultDates(); renderDraftSteps();" />
-            </div>
-            <div>
-              <label for="pEnd">Date de fin *</label>
-              <input type="date" id="pEnd" required onchange="syncStepDefaultDates(); renderDraftSteps();" />
-            </div>
-          </div>
-
-          <div class="form-group">
-            <label for="pDetails">Description / Notes</label>
-            <textarea id="pDetails" rows="2" placeholder="Objectifs, périmètre, consignes..."></textarea>
-          </div>
-
-          <label>Étapes clés</label>
-          <div class="step-editor">
-            <input type="text" id="stepInput" placeholder="Intitulé de l'étape..." onkeydown="if(event.key==='Enter'){event.preventDefault();addDraftStep();}" />
-            <div class="row-2">
-              <div>
-                <div class="mini-lbl">Début étape</div>
-                <input type="date" id="stepStart" />
-              </div>
-              <div>
-                <div class="mini-lbl">Fin étape</div>
-                <input type="date" id="stepEnd" />
-              </div>
-            </div>
-            <div>
-              <div class="mini-lbl">Dépendance</div>
-              <select id="stepDependsOn">
-                <option value="">🔗 Aucune dépendance</option>
-              </select>
-            </div>
-            <div class="step-meta-row">
-              <input type="text" id="stepOwner" placeholder="Responsable (optionnel)" />
-              <div class="step-btn-group">
-                <button type="button" class="btn-outline" id="btnSaveStep" onclick="addDraftStep()">+ Ajouter</button>
-                <button type="button" class="btn-outline" id="btnCancelStepEdit" style="display:none;" onclick="cancelDraftStepEdit()">✕</button>
-              </div>
-            </div>
-          </div>
-
-          <div class="steps-draft" id="stepsDraft"></div>
-
-          <div style="display:flex; gap:8px; flex-wrap:wrap;">
-            <button type="submit" class="btn-primary" style="flex:1;">💾 Enregistrer</button>
-            <button type="button" class="btn-outline" onclick="saveCurrentAsTemplate()" title="Sauvegarder comme modèle">📑 Modèle</button>
-          </div>
-        </form>
-      </section>
-
       <section class="panel">
         <div class="views-header">
           <div class="cal-nav" id="calNav" style="visibility:hidden;">
@@ -1356,7 +1276,94 @@
   <button type="button" class="btn-primary btn-xs" onclick="restoreDeletedProject()">↩ Annuler</button>
 </div>
 
-<div class="modal-backdrop" id="detailModal" onclick="if(event.target===this)closeModal()">
+<div id="projectFormHolder" hidden>
+      <section class="panel composer-panel">
+        <div class="panel-head">
+          <h2 id="formTitle">➕ Nouveau Projet</h2>
+          <button type="button" class="btn-outline btn-xs" id="btnCancelEdit" onclick="closeModal()">✕</button>
+        </div>
+
+        <form id="projectForm" onsubmit="saveProject(event)">
+          <input type="hidden" id="editId" value="" />
+
+          <div class="form-group">
+            <label for="pName">Nom du projet *</label>
+            <input type="text" id="pName" required placeholder="Ex. Déploiement WMS site ES1" />
+          </div>
+
+          <div class="form-group">
+            <label for="pImportance">Priorité</label>
+            <select id="pImportance">
+              <option value="Critique">Critique</option>
+              <option value="Haute">Haute</option>
+              <option value="Normale" selected>Normale</option>
+              <option value="Basse">Basse</option>
+            </select>
+          </div>
+
+          <div class="collab-box">
+            <label class="collab-label" for="pIsCollab">
+              <input type="checkbox" id="pIsCollab" />
+              <span>🤝 Marquer comme projet collaboratif</span>
+            </label>
+            <div class="collab-hint">Active l'onglet Collaboratifs et la messagerie d'équipe.</div>
+          </div>
+
+          <div class="row-2 form-group">
+            <div>
+              <label for="pStart">Date de début *</label>
+              <input type="date" id="pStart" required onchange="syncStepDefaultDates(); renderDraftSteps();" />
+            </div>
+            <div>
+              <label for="pEnd">Date de fin *</label>
+              <input type="date" id="pEnd" required onchange="syncStepDefaultDates(); renderDraftSteps();" />
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="pDetails">Description / Notes</label>
+            <textarea id="pDetails" rows="2" placeholder="Objectifs, périmètre, consignes..."></textarea>
+          </div>
+
+          <label>Étapes clés</label>
+          <div class="step-editor">
+            <input type="text" id="stepInput" placeholder="Intitulé de l'étape..." onkeydown="if(event.key==='Enter'){event.preventDefault();addDraftStep();}" />
+            <div class="row-2">
+              <div>
+                <div class="mini-lbl">Début étape</div>
+                <input type="date" id="stepStart" />
+              </div>
+              <div>
+                <div class="mini-lbl">Fin étape</div>
+                <input type="date" id="stepEnd" />
+              </div>
+            </div>
+            <div>
+              <div class="mini-lbl">Dépendance</div>
+              <select id="stepDependsOn">
+                <option value="">🔗 Aucune dépendance</option>
+              </select>
+            </div>
+            <div class="step-meta-row">
+              <input type="text" id="stepOwner" placeholder="Responsable (optionnel)" />
+              <div class="step-btn-group">
+                <button type="button" class="btn-outline" id="btnSaveStep" onclick="addDraftStep()">+ Ajouter</button>
+                <button type="button" class="btn-outline" id="btnCancelStepEdit" style="display:none;" onclick="cancelDraftStepEdit()">✕</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="steps-draft" id="stepsDraft"></div>
+
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button type="submit" class="btn-primary" style="flex:1;">💾 Enregistrer</button>
+            <button type="button" class="btn-outline" onclick="saveCurrentAsTemplate()" title="Sauvegarder comme modèle">📑 Modèle</button>
+          </div>
+        </form>
+      </section>
+</div>
+
+<div class="modal-backdrop" id="detailModal" onclick="if(event.target===this && !this.querySelector('#projectForm'))closeModal()">
   <div class="modal" id="modalContent"></div>
 </div>
 
@@ -1424,7 +1431,8 @@
   let authMode = "login";
   let currentUser = null;
   let unsubscribeOwn = null;
-  let sharedSubUnsubscribers = [];
+  const sharedListeners = new Map();
+const sharedDocsByOwner = new Map();
   let unsubscribeTemplates = null;
 
   const chatListenersByKey = new Map();
@@ -1557,11 +1565,6 @@
     chatDocsByProject.clear();
   }
 
-  function stopSharedSubListeners() {
-    sharedSubUnsubscribers.forEach(fn => fn());
-    sharedSubUnsubscribers = [];
-  }
-
   async function emailExistsInUsers(targetEmail) {
     const clean = String(targetEmail || "").trim().toLowerCase();
     if (!clean) return false;
@@ -1569,33 +1572,43 @@
     return snap.docs.some(d => String(d.data()?.email || "").trim().toLowerCase() === clean);
   }
 
-  async function subscribeSharedProjectsByUsers(user) {
-    stopSharedSubListeners();
-    if (!user || !user.email) { sharedProjects = []; mergeProjectsList(); return; }
-    const targetEmail = user.email.trim().toLowerCase();
-    const perUserDocsMap = new Map();
-    const rebuildSharedList = () => {
-      const merged = [];
-      for (const list of perUserDocsMap.values()) merged.push(...list);
-      sharedProjects = merged;
-      mergeProjectsList();
-    };
-    try {
-      const usersSnap = await getDocs(collection(db, "users"));
-      const otherUsers = usersSnap.docs.filter(d => d.id !== user.uid);
-      for (const uDoc of otherUsers) {
-        const ownerUid = uDoc.id;
-        const q = query(collection(db, "users", ownerUid, "projects"), where("sharedWith", "array-contains", targetEmail));
-        const unsub = onSnapshot(q, (snap) => {
-          perUserDocsMap.set(ownerUid, snap.docs.map(d => ({ ...d.data(), _ownerUid: ownerUid, _docId: d.id })));
-          rebuildSharedList();
-        }, (err) => console.error(`Erreur lecture projets partagés de ${ownerUid} :`, err.code, err.message));
-        sharedSubUnsubscribers.push(unsub);
-      }
-    } catch (err) {
-      console.error("Erreur récupération des utilisateurs pour projets partagés :", err.code, err.message);
+  function stopSharedSubListeners() {
+  sharedListeners.forEach(unsub => unsub());
+  sharedListeners.clear();
+  sharedDocsByOwner.clear();
+}
+
+function rebuildSharedProjects() {
+  sharedProjects = Array.from(sharedDocsByOwner.values()).flat();
+  mergeProjectsList();
+}
+
+async function refreshSharedProjects() {
+  const user = currentUser;
+  if (!user?.email) return;
+  const email = normEmail(user.email);
+  try {
+    const usersSnap = await getDocs(collection(db, "users"));
+    if (currentUser?.uid !== user.uid) return;
+    for (const uDoc of usersSnap.docs) {
+      const ownerUid = uDoc.id;
+      if (ownerUid === user.uid || sharedListeners.has(ownerUid)) continue;
+      const q = query(collection(db, "users", ownerUid, "projects"), where("sharedWith", "array-contains", email));
+      sharedListeners.set(ownerUid, onSnapshot(q, (snap) => {
+        sharedDocsByOwner.set(ownerUid, snap.docs.map(d => ({ ...d.data(), _ownerUid: ownerUid, _docId: d.id })));
+        rebuildSharedProjects();
+      }, (err) => {
+        console.error(`Erreur lecture projets partagés de ${ownerUid} :`, err.code, err.message);
+        sharedListeners.delete(ownerUid);
+        sharedDocsByOwner.delete(ownerUid);
+        rebuildSharedProjects();
+      }));
     }
+  } catch (err) {
+    console.error("Erreur resynchro des projets partagés :", err.code, err.message);
   }
+}
+window.refreshSharedProjects = refreshSharedProjects;
 
   async function markProjectChatAsRead(p, persistCloud = true) {
     if (!currentUser || !p) return;
@@ -1732,11 +1745,37 @@
     document.getElementById("scopeCollab")?.classList.toggle("active", projectScope === "collab");
     const hint = document.getElementById("scopeHint");
     if (hint) hint.textContent = projectScope === "collab" ? "Projets collaboratifs · Messagerie d'équipe" : "Projets personnels non partagés";
+    if (projectScope === "collab") refreshSharedProjects();
     syncOwnerFilterOptions();
     renderAll();
   };
 
   function getScopeProjects() { return projects.filter(p => projectScope === "collab" ? isCollaborativeProject(p) : !isCollaborativeProject(p)); }
+
+  function normEmail(value) { return String(value || "").trim().toLowerCase(); }
+function normEmails(list) { return Array.from(new Set((Array.isArray(list) ? list : []).map(normEmail).filter(Boolean))); }
+// encodeURIComponent laisse passer l'apostrophe : on l'encode aussi
+function encodeArg(value) { return encodeURIComponent(String(value ?? "")).replace(/'/g, "%27"); }
+
+function parkProjectForm() {
+  const panel = document.querySelector(".composer-panel");
+  const holder = document.getElementById("projectFormHolder");
+  if (panel && panel.parentElement !== holder) holder.appendChild(panel);
+}
+
+function showProjectFormModal() {
+  parkProjectForm();
+  document.getElementById("modalContent").replaceChildren(document.querySelector(".composer-panel"));
+  document.getElementById("btnCancelEdit").style.display = "inline-flex";
+  document.getElementById("detailModal").classList.add("open");
+  document.getElementById("pName").focus();
+}
+
+window.openProjectFormModal = function() {
+  modalEditingStep = null;
+  resetForm();
+  showProjectFormModal();
+};
 
   function ensureStepId(step, fallbackIdx = 0) { return step.id ? String(step.id) : `step_${fallbackIdx}_${Math.random().toString(36).slice(2, 7)}`; }
 
@@ -1806,6 +1845,7 @@
 
   window.addEventListener("online", () => updateSyncBadge());
   window.addEventListener("offline", () => updateSyncBadge());
+  window.addEventListener("online", () => refreshSharedProjects());
 
   window.setAuthMode = function(mode) {
     authMode = mode;
@@ -1879,7 +1919,7 @@
         updateSyncBadge();
         mergeProjectsList();
       });
-      await subscribeSharedProjectsByUsers(user);
+      await refreshSharedProjects();
       unsubscribeTemplates = onSnapshot(collection(db, "users", user.uid, "templates"), (snap) => {
         templates = snap.docs.map(d => d.data());
         renderTemplateSelect();
@@ -1923,6 +1963,7 @@
     if (!tplId) return;
     const tpl = templates.find(t => t.id === tplId);
     if (!tpl) return;
+    resetForm();
     editingDraftStepIdx = null;
     document.getElementById("editId").value = "";
     document.getElementById("pName").value = tpl.name;
@@ -1934,6 +1975,7 @@
     const pEnd = document.getElementById("pEnd").value;
     draftSteps = (tpl.steps || []).map((s, i) => normalizeStep({ ...s, done: false }, pStart, pEnd, i));
     syncStepEditorButton(); syncStepDefaultDates(); syncDependencySelect(); renderDraftSteps();
+    showProjectFormModal();
   };
 
   function getProgress(p) { return (!p.steps || !p.steps.length) ? 0 : Math.round((p.steps.filter(s => s.done).length / p.steps.length) * 100); }
@@ -1976,10 +2018,10 @@
     return lanes;
   }
   function canEditProject(p) {
-    if (!currentUser) return false;
-    if (!p._ownerUid || p._ownerUid === currentUser.uid) return true;
-    return (Array.isArray(p.sharedEditors) ? p.sharedEditors.map(e => e.toLowerCase()) : []).includes((currentUser.email || "").toLowerCase());
-  }
+  if (!currentUser) return false;
+  if (!p._ownerUid || p._ownerUid === currentUser.uid) return true;
+  return normEmails(p.sharedEditors).includes(normEmail(currentUser.email));
+}
 
   function getFilteredProjects() {
     const q = (document.getElementById("filterSearch")?.value || "").trim().toLowerCase();
@@ -2035,12 +2077,15 @@
   function stripInternalFields(obj) { const c = { ...obj }; delete c._ownerUid; delete c._docId; delete c._isShared; return c; }
 
   async function persistProject(payload, targetOwnerUid = null) {
-    if (!currentUser) return;
-    const ownerUid = targetOwnerUid || payload._ownerUid || currentUser.uid;
-    const docId = String(payload._docId || payload.id);
-    isSyncing = true; updateSyncBadge();
-    await setDoc(doc(db, "users", ownerUid, "projects", docId), stripInternalFields(payload));
-  }
+  if (!currentUser) return;
+  const ownerUid = targetOwnerUid || payload._ownerUid || currentUser.uid;
+  const docId = String(payload._docId || payload.id);
+  const data = stripInternalFields(payload);
+  data.sharedWith = normEmails(data.sharedWith);
+  data.sharedEditors = normEmails(data.sharedEditors);
+  isSyncing = true; updateSyncBadge();
+  await setDoc(doc(db, "users", ownerUid, "projects", docId), data);
+}
 
   function positionGanttTooltip(clientX, clientY) {
     const tt = document.getElementById("ganttStepTooltip");
@@ -2183,6 +2228,7 @@
     };
     await persistProject(payload, existing?._ownerUid || currentUser.uid);
     if (isCollaborative && projectScope !== "collab") switchProjectScope("collab");
+    closeModal();
     resetForm();
   };
 
@@ -2209,6 +2255,7 @@
     ["stepInput", "stepStart", "stepEnd", "stepOwner"].forEach(id => document.getElementById(id).value = "");
     syncStepEditorButton(); syncStepDefaultDates(); syncDependencySelect(); renderDraftSteps();
     document.getElementById('formTitle').textContent = "✏️ Modifier le Projet"; document.getElementById('btnCancelEdit').style.display = "inline-flex";
+    showProjectFormModal();
   };
 
   window.deleteProject = async function(id) {
@@ -2238,45 +2285,53 @@
     await persistProject({ ...item.data, history: addHistoryEntry(item.data, "Projet restauré après suppression") }, item.ownerUid);
   };
 
-  window.openShareModal = function(id) {
-    const p = projects.find(x => String(x.id) === String(id)); if (!p) return;
-    if (p._ownerUid && p._ownerUid !== currentUser.uid) { alert("Seul le propriétaire peut gérer les partages de ce projet."); return; }
-    const viewers = Array.isArray(p.sharedWith) ? p.sharedWith : [], editors = Array.isArray(p.sharedEditors) ? p.sharedEditors : [];
-    document.getElementById("modalContent").innerHTML = `
-      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;"><h2>🤝 Partager "${escapeHtml(p.name)}"</h2><button class="btn-outline" onclick="closeModal()">✕</button></div>
-      <p style="font-size:0.83rem; color:var(--ink-muted); margin-bottom:14px;">Ajoute l'adresse e-mail d'un utilisateur HarkPilot pour basculer le projet en mode Collaboratif.</p>
-      <form onsubmit="addShareMember(event, '${p.id}')">
-        <div class="row-2 form-group">
-          <div><label>Adresse e-mail *</label><input type="email" id="shareEmailInput" required placeholder="collegue@exemple.fr" /></div>
-          <div><label>Permission</label><select id="shareRoleInput"><option value="viewer">Lecture seule (+ messagerie)</option><option value="editor">Co-édition</option></select></div>
-        </div>
-        <button type="submit" class="btn-primary">Ajouter l'accès</button>
-      </form>
-      <div style="margin-top:16px; border-top:1px solid var(--line); padding-top:12px;">
-        <strong style="font-size:0.84rem;">Accès actifs :</strong>
-        ${viewers.length ? `<div style="display:flex; flex-direction:column; gap:6px; margin-top:8px;">` + viewers.map(em => `<div class="step-chip"><span><strong>${escapeHtml(em)}</strong> <span class="step-chip-sub">(${editors.includes(em) ? 'Co-édition' : 'Lecture'})</span></span><button type="button" class="del-btn" onclick="removeShareMember('${p.id}', '${escapeHtml(em)}')">×</button></div>`).join("") + `</div>` : `<p style="font-size:0.82rem; color:var(--ink-soft); margin-top:6px;">Aucun partage actif.</p>`}
-      </div>`;
-    document.getElementById("detailModal").classList.add("open");
-  };
+  window.openShareModal = function(rawId) {
+  const id = decodeURIComponent(String(rawId));
+  const p = projects.find(x => String(x.id) === id); if (!p) return;
+  if (p._ownerUid && p._ownerUid !== currentUser.uid) { alert("Seul le propriétaire peut gérer les partages de ce projet."); return; }
+  const viewers = normEmails(p.sharedWith), editors = normEmails(p.sharedEditors);
+  parkProjectForm();
+  document.getElementById("modalContent").innerHTML = `
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;"><h2>🤝 Partager "${escapeHtml(p.name)}"</h2><button class="btn-outline" onclick="closeModal()">✕</button></div>
+    <p style="font-size:0.83rem; color:var(--ink-muted); margin-bottom:14px;">Ajoute l'adresse e-mail d'un utilisateur HarkPilot pour basculer le projet en mode Collaboratif.</p>
+    <form onsubmit="addShareMember(event, '${encodeArg(p.id)}')">
+      <div class="row-2 form-group">
+        <div><label>Adresse e-mail *</label><input type="email" id="shareEmailInput" required placeholder="collegue@exemple.fr" /></div>
+        <div><label>Permission</label><select id="shareRoleInput"><option value="viewer">Lecture seule (+ messagerie)</option><option value="editor">Co-édition</option></select></div>
+      </div>
+      <button type="submit" class="btn-primary">Ajouter l'accès</button>
+    </form>
+    <div style="margin-top:16px; border-top:1px solid var(--line); padding-top:12px;">
+      <strong style="font-size:0.84rem;">Accès actifs :</strong>
+      ${viewers.length ? `<div style="display:flex; flex-direction:column; gap:6px; margin-top:8px;">` + viewers.map(em => `<div class="step-chip"><span><strong>${escapeHtml(em)}</strong> <span class="step-chip-sub">(${editors.includes(em) ? 'Co-édition' : 'Lecture'})</span></span><button type="button" class="del-btn" onclick="removeShareMember('${encodeArg(p.id)}', '${encodeArg(em)}')">×</button></div>`).join("") + `</div>` : `<p style="font-size:0.82rem; color:var(--ink-soft); margin-top:6px;">Aucun partage actif.</p>`}
+    </div>`;
+  document.getElementById("detailModal").classList.add("open");
+};
 
-  window.addShareMember = async function(e, projId) {
-    e.preventDefault();
-    const p = projects.find(x => String(x.id) === String(projId)); if (!p) return;
-    const email = document.getElementById("shareEmailInput").value.trim().toLowerCase(), role = document.getElementById("shareRoleInput").value;
-    if (!email) return;
-    if (!(await emailExistsInUsers(email))) { alert("L'adresse e-mail entrée n'appartient à aucun utilisateur du site."); return; }
-    const viewers = Array.from(new Set([...(p.sharedWith || []), email])), editorsSet = new Set(p.sharedEditors || []);
-    if (role === "editor") editorsSet.add(email); else editorsSet.delete(email);
-    await persistProject({ ...p, isCollaborative: true, sharedWith: viewers, sharedEditors: Array.from(editorsSet), history: addHistoryEntry(p, `Partagé avec ${email}`) }, p._ownerUid || currentUser.uid);
-    openShareModal(projId);
-  };
+window.addShareMember = async function(e, rawId) {
+  e.preventDefault();
+  const projId = decodeURIComponent(String(rawId));
+  const p = projects.find(x => String(x.id) === projId); if (!p) return;
+  const email = normEmail(document.getElementById("shareEmailInput").value);
+  const role = document.getElementById("shareRoleInput").value;
+  if (!email) return;
+  if (!(await emailExistsInUsers(email))) { alert("L'adresse e-mail entrée n'appartient à aucun utilisateur du site."); return; }
+  const viewers = normEmails([...(p.sharedWith || []), email]);
+  const editors = new Set(normEmails(p.sharedEditors));
+  if (role === "editor") editors.add(email); else editors.delete(email);
+  await persistProject({ ...p, isCollaborative: true, sharedWith: viewers, sharedEditors: Array.from(editors), history: addHistoryEntry(p, `Partagé avec ${email}`) }, p._ownerUid || currentUser.uid);
+  openShareModal(projId);
+};
 
-  window.removeShareMember = async function(projId, email) {
-    const p = projects.find(x => String(x.id) === String(projId)); if (!p) return;
-    const viewers = (p.sharedWith || []).filter(em => em !== email), editors = (p.sharedEditors || []).filter(em => em !== email);
-    await persistProject({ ...p, isCollaborative: viewers.length > 0 || editors.length > 0, sharedWith: viewers, sharedEditors: editors, history: addHistoryEntry(p, `Accès retiré à ${email}`) }, p._ownerUid || currentUser.uid);
-    openShareModal(projId);
-  };
+window.removeShareMember = async function(rawId, rawEmail) {
+  const projId = decodeURIComponent(String(rawId));
+  const email = normEmail(decodeURIComponent(rawEmail));
+  const p = projects.find(x => String(x.id) === projId); if (!p) return;
+  const viewers = normEmails(p.sharedWith).filter(em => em !== email);
+  const editors = normEmails(p.sharedEditors).filter(em => em !== email);
+  await persistProject({ ...p, isCollaborative: viewers.length > 0 || editors.length > 0, sharedWith: viewers, sharedEditors: editors, history: addHistoryEntry(p, `Accès retiré à ${email}`) }, p._ownerUid || currentUser.uid);
+  openShareModal(projId);
+};
 
   window.resetForm = function() {
     document.getElementById('projectForm').reset(); document.getElementById('editId').value = '';
@@ -2363,7 +2418,7 @@
     const sortedOwners = Array.from(ownerStats.values()).sort((a, b) => (b.late - a.late) || (b.total - a.total));
     const ownersHtml = sortedOwners.length ? sortedOwners.map(o => {
       const pct = o.total ? Math.round((o.done / o.total) * 100) : 0;
-      return `<div class="dash-item" onclick="document.getElementById('filterOwner').value='${o.label === 'Sans responsable' ? '__none__' : escapeHtml(o.label)}'; renderAll();"><div><div class="dash-item-title">👤 ${escapeHtml(o.label)}</div><div class="dash-item-meta">${o.done}/${o.total} étape(s) · ${pct}%</div></div><span class="dash-pill ${o.late > 0 ? 'danger' : (pct === 100 ? 'ok' : 'info')}">${o.late > 0 ? `⏰ ${o.late}` : `${pct}%`}</span></div>`;
+      return `<div class="dash-item" onclick="document.getElementById('filterOwner').value=decodeURIComponent('${o.label === 'Sans responsable' ? '__none__' : encodeArg(o.label)}'); renderAll();"><div><div class="dash-item-title">👤 ${escapeHtml(o.label)}</div><div class="dash-item-meta">${o.done}/${o.total} étape(s) · ${pct}%</div></div><span class="dash-pill ${o.late > 0 ? 'danger' : (pct === 100 ? 'ok' : 'info')}">${o.late > 0 ? `⏰ ${o.late}` : `${pct}%`}</span></div>`;
     }).join("") : `<div style="font-size:0.8rem; color:var(--ink-soft); padding:10px 0;">Aucune étape assignée.</div>`;
 
     const urgentSteps = [];
@@ -2439,7 +2494,7 @@
             const stepText = st.done ? '#065f46' : (sLate ? '#991b1b' : (isOv ? '#9a3412' : '#1e293b'));
             const rangeLabel = st.start ? (st.start === st.end ? formatFr(st.start) : `${formatFr(st.start)} → ${formatFr(st.end)}`) : "Dates non définies";
             const statusLabel = st.done ? "✅ Validée" : (sLate ? "⏰ En retard" : (isOv ? "🔀 Chevauchement" : "⚡ En cours"));
-            const hoverAttrs = `onmouseenter="showGanttStepTooltip(event, '${encodeURIComponent(st.text)}', '${encodeURIComponent(rangeLabel)}', '${encodeURIComponent(st.owner || '')}', '${encodeURIComponent(statusLabel)}')" onmousemove="moveGanttStepTooltip(event)" onmouseleave="hideGanttStepTooltip()"`;
+            const hoverAttrs = `onmouseenter="showGanttStepTooltip(event, '${encodeArg(st.text)}', '${encodeArg(rangeLabel)}', '${encodeArg(st.owner || '')}', '${encodeArg(statusLabel)}')" onmousemove="moveGanttStepTooltip(event)" onmouseleave="hideGanttStepTooltip()"`;
             return buildBarHtml(st.start, st.end, rangeStartIso, rangeEndIso, days, totalDays, st.done ? 100 : 35, stepColor, stepBg, stepText, `${st.done ? '✓ ' : ''}${escapeHtml(st.text)}`, st.owner ? escapeHtml(st.owner) : '', `step-bar ${isOv ? 'overlap-bar' : ''}`, `toggleStep(${p.id}, ${idx})`, hoverAttrs);
           }).join('');
           const laneTitles = lane.items.map(({ st, idx }) => `<span onclick="toggleStep(${p.id}, ${idx})" style="cursor:pointer; ${st.done ? 'text-decoration:line-through; opacity:0.75;' : ''}">${st.done ? '☑' : '☐'} ${escapeHtml(st.text)}</span>`).join(' · ');
@@ -2470,7 +2525,7 @@
     container.innerHTML = sorted.map(p => {
       const prog = getProgress(p), late = isProjectLate(p), isCollab = isCollaborativeProject(p), unread = getUnreadCountForProject(p), color = getImpTheme(p.importance).main;
       const hist = Array.isArray(p.history) ? p.history.slice(0, 4) : [], isOwner = !p._ownerUid || p._ownerUid === currentUser?.uid, overlaps = getOverlappingStepIndices(p.steps || []);
-      return `<div class="proj-card ${late ? 'late' : ''}"><div class="proj-top"><div><div class="badges-row"><span class="badge imp-${p.importance}">${p.importance}</span><span class="badge ${isCollab ? 'badge-shared' : 'badge-solo'}">${isCollab ? '🤝 Collaboratif' : '👤 Solo'}</span>${unread > 0 ? `<span class="badge badge-unread">💬 ${unread}</span>` : ''}${late ? `<span class="badge badge-late">⏰ Retard</span>` : ''}${hasLateSteps(p) ? `<span class="badge badge-step-late">⚠️ Étapes</span>` : ''}${overlaps.size ? `<span class="badge badge-overlap">🔀 Chev.</span>` : ''}</div><div class="proj-title">${escapeHtml(p.name)}</div><div class="proj-dates">📅 ${formatFr(p.start)} → ${formatFr(p.end)}</div></div><div style="display:flex; gap:6px; flex-wrap:wrap;">${isCollab ? `<button class="btn-outline" onclick="openFloatingChatForProject('${escapeHtml(getProjectChatKey(p))}')">💬${unread > 0 ? ` <strong>${unread}</strong>` : ''}</button>` : ''}${isOwner ? `<button class="btn-outline" onclick="openShareModal(${p.id})">🤝</button>` : ''}<button class="btn-outline" onclick="cloneProject(${p.id})">📋</button>${canEditProject(p) ? `<button class="btn-outline" onclick="editProject(${p.id})">✏️</button>` : ''}${isOwner ? `<button class="btn-danger" onclick="deleteProject(${p.id})">🗑️</button>` : ''}</div></div>${p.details ? `<div class="proj-desc">${escapeHtml(p.details)}</div>` : ''}<div class="progress-wrap"><div class="progress-head"><span>Avancement</span><span class="mono" style="color:${color};">${prog}%</span></div><div class="progress-track"><div class="progress-fill" style="width:${prog}%; background:${color};"></div></div></div><div class="checklist">${(p.steps || []).map((s, idx) => {
+      return `<div class="proj-card ${late ? 'late' : ''}"><div class="proj-top"><div><div class="badges-row"><span class="badge imp-${p.importance}">${p.importance}</span><span class="badge ${isCollab ? 'badge-shared' : 'badge-solo'}">${isCollab ? '🤝 Collaboratif' : '👤 Solo'}</span>${unread > 0 ? `<span class="badge badge-unread">💬 ${unread}</span>` : ''}${late ? `<span class="badge badge-late">⏰ Retard</span>` : ''}${hasLateSteps(p) ? `<span class="badge badge-step-late">⚠️ Étapes</span>` : ''}${overlaps.size ? `<span class="badge badge-overlap">🔀 Chev.</span>` : ''}</div><div class="proj-title">${escapeHtml(p.name)}</div><div class="proj-dates">📅 ${formatFr(p.start)} → ${formatFr(p.end)}</div></div><div style="display:flex; gap:6px; flex-wrap:wrap;">${isCollab ? `<button class="btn-outline" onclick="openFloatingChatForProject('${escapeHtml(getProjectChatKey(p))}')">💬${unread > 0 ? ` <strong>${unread}</strong>` : ''}</button>` : ''}${isOwner ? `<button class="btn-outline" onclick="openShareModal('${encodeArg(p.id)}')">🤝</button>` : ''}<button class="btn-outline" onclick="cloneProject(${p.id})">📋</button>${canEditProject(p) ? `<button class="btn-outline" onclick="editProject(${p.id})">✏️</button>` : ''}${isOwner ? `<button class="btn-danger" onclick="deleteProject(${p.id})">🗑️</button>` : ''}</div></div>${p.details ? `<div class="proj-desc">${escapeHtml(p.details)}</div>` : ''}<div class="progress-wrap"><div class="progress-head"><span>Avancement</span><span class="mono" style="color:${color};">${prog}%</span></div><div class="progress-track"><div class="progress-fill" style="width:${prog}%; background:${color};"></div></div></div><div class="checklist">${(p.steps || []).map((s, idx) => {
         const issue = getStepDateIssue(s, p.start, p.end), sLate = isStepLate(s, p.start, p.end, todayStr), blocker = !s.done ? getBlockingDependency(p.steps, idx) : null, depName = getDependencyLabel(p.steps, idx);
         return `<div class="check-item ${s.done ? 'done' : ''} ${blocker ? 'locked' : ''} ${(issue || sLate) ? 'warn-date' : ''}" onclick="toggleStep(${p.id}, ${idx})"><input type="checkbox" ${s.done ? 'checked' : ''} ${blocker ? 'disabled' : ''} readonly /><span>${escapeHtml(s.text)}</span>${formatStepRange(s) ? `<span class="step-tag">(${formatStepRange(s)})</span>` : ''}${s.owner ? `<span class="step-tag">👤 ${escapeHtml(s.owner)}</span>` : ''}${depName ? `<span class="step-dep-badge">🔗 ${escapeHtml(depName)}</span>` : ''}${sLate ? `<span class="step-warn-badge">⏰ Retard</span>` : ''}${issue ? `<span class="step-warn-badge">⚠️ ${escapeHtml(issue)}</span>` : ''}</div>`;
       }).join('')}</div>${hist.length ? `<div class="history-box"><strong>🕒 Journal</strong><ul class="history-list">${hist.map(h => `<li>• <strong>${escapeHtml(h.date)}</strong> — ${escapeHtml(h.text)}</li>`).join('')}</ul></div>` : ''}</div>`;
@@ -2488,12 +2543,14 @@
       const depOptionsHtml = `<option value="">🔗 Aucune dépendance</option>` + (p.steps || []).map((other, oIdx) => ({ other, oIdx })).filter(({ oIdx }) => oIdx !== idx).map(({ other, oIdx }) => `<option value="${escapeHtml(other.id)}" ${s.dependsOn === other.id ? 'selected' : ''}>🔗 Après #${oIdx + 1} : ${escapeHtml(other.text)}</option>`).join("");
       return `<div class="modal-step-row ${s.done ? 'done' : ''} ${blocker ? 'locked' : ''} ${(issue || sLate) ? 'warn-date' : ''}"><div class="modal-step-top"><label class="modal-step-toggle ${s.done ? 'done' : ''}" onclick="toggleStep('${p.id}', ${idx})"><input type="checkbox" ${s.done ? 'checked' : ''} ${blocker ? 'disabled' : ''} readonly onclick="event.stopPropagation(); toggleStep('${p.id}', ${idx});" /><span class="step-main-label"><strong>${escapeHtml(s.text)}</strong></span>${formatStepRange(s) ? `<span class="step-tag">(${formatStepRange(s)})</span>` : ''}${s.owner ? `<span class="step-tag">👤 ${escapeHtml(s.owner)}</span>` : ''}${depName ? `<span class="step-dep-badge">🔗 ${escapeHtml(depName)}</span>` : ''}${sLate ? `<span class="step-warn-badge">⏰ Retard</span>` : ''}${issue ? `<span class="step-warn-badge">⚠️ ${escapeHtml(issue)}</span>` : ''}</label>${canEdit ? `<button type="button" class="btn-outline btn-xs" onclick="startModalStepEdit('${p.id}', ${idx})">✏️ Dates</button>` : ''}</div>${isEditingThis ? `<div class="modal-step-edit-box" onclick="event.stopPropagation()"><div class="row-2"><div><div class="mini-lbl">Début</div><input type="date" id="mStepStart_${idx}" value="${escapeHtml(s.start)}" /></div><div><div class="mini-lbl">Fin</div><input type="date" id="mStepEnd_${idx}" value="${escapeHtml(s.end)}" /></div></div><div><div class="mini-lbl">Dépendance</div><select id="mStepDep_${idx}">${depOptionsHtml}</select></div><div class="step-meta-row"><input type="text" id="mStepOwner_${idx}" value="${escapeHtml(s.owner)}" placeholder="Responsable" /><div class="step-btn-group"><button type="button" class="btn-primary btn-xs" onclick="saveModalStepEdit('${p.id}', ${idx})">✓</button><button type="button" class="btn-outline btn-xs" onclick="cancelModalStepEdit('${p.id}')">✕</button></div></div></div>` : ''}</div>`;
     }).join('');
-    document.getElementById('modalContent').innerHTML = `<div style="display:flex; justify-content:space-between; align-items:start; gap:10px;"><div><div class="badges-row"><span class="badge imp-${p.importance}">${p.importance}</span><span class="badge ${isCollab ? 'badge-shared' : 'badge-solo'}">${isCollab ? '🤝 Collaboratif' : '👤 Solo'}</span>${late ? `<span class="badge badge-late">⏰ Retard</span>` : ''}</div><h2 style="margin-top:6px;">${escapeHtml(p.name)}</h2><p style="font-size:0.85rem; color:var(--ink-soft);">📅 ${formatFr(p.start)} → ${formatFr(p.end)}</p></div><button class="btn-outline" onclick="closeModal()">✕</button></div>${p.details ? `<p style="margin:14px 0; background:var(--surface-muted); padding:12px; border-radius:8px;">${escapeHtml(p.details)}</p>` : ''}<div class="progress-wrap"><div class="progress-head"><span>Avancement</span><span class="mono">${prog}%</span></div><div class="progress-track"><div class="progress-fill" style="width:${prog}%; background:${color};"></div></div></div><div class="modal-steps-list">${stepsHtml || `<p style="font-size:0.82rem; color:var(--ink-soft);">Aucune étape.</p>`}</div>${hist.length ? `<div class="history-box" style="margin-bottom:16px;"><strong>🕒 Historique</strong><ul class="history-list" style="max-height:130px;">${hist.map(h => `<li>• <strong>${escapeHtml(h.date)}</strong> — ${escapeHtml(h.text)}</li>`).join('')}</ul></div>` : ''}<div style="display:flex; justify-content:flex-end; gap:8px; border-top:1px solid var(--line); padding-top:14px; flex-wrap:wrap;">${isCollab ? `<button class="btn-outline" onclick="closeModal(); openFloatingChatForProject('${escapeHtml(getProjectChatKey(p))}');">💬 Messagerie</button>` : ''}${isOwner ? `<button class="btn-outline" onclick="openShareModal(${p.id})">Partager</button>` : ''}<button class="btn-outline" onclick="cloneProject(${p.id}); closeModal();">Cloner</button>${isOwner ? `<button class="btn-danger" onclick="deleteProject(${p.id})">Supprimer</button>` : ''}${canEdit ? `<button class="btn-primary" onclick="editProject(${p.id})">Modifier</button>` : ''}</div>`;
+    parkProjectForm();
+    document.getElementById('modalContent').innerHTML = `<div style="display:flex; justify-content:space-between; align-items:start; gap:10px;"><div><div class="badges-row"><span class="badge imp-${p.importance}">${p.importance}</span><span class="badge ${isCollab ? 'badge-shared' : 'badge-solo'}">${isCollab ? '🤝 Collaboratif' : '👤 Solo'}</span>${late ? `<span class="badge badge-late">⏰ Retard</span>` : ''}</div><h2 style="margin-top:6px;">${escapeHtml(p.name)}</h2><p style="font-size:0.85rem; color:var(--ink-soft);">📅 ${formatFr(p.start)} → ${formatFr(p.end)}</p></div><button class="btn-outline" onclick="closeModal()">✕</button></div>${p.details ? `<p style="margin:14px 0; background:var(--surface-muted); padding:12px; border-radius:8px;">${escapeHtml(p.details)}</p>` : ''}<div class="progress-wrap"><div class="progress-head"><span>Avancement</span><span class="mono">${prog}%</span></div><div class="progress-track"><div class="progress-fill" style="width:${prog}%; background:${color};"></div></div></div><div class="modal-steps-list">${stepsHtml || `<p style="font-size:0.82rem; color:var(--ink-soft);">Aucune étape.</p>`}</div>${hist.length ? `<div class="history-box" style="margin-bottom:16px;"><strong>🕒 Historique</strong><ul class="history-list" style="max-height:130px;">${hist.map(h => `<li>• <strong>${escapeHtml(h.date)}</strong> — ${escapeHtml(h.text)}</li>`).join('')}</ul></div>` : ''}<div style="display:flex; justify-content:flex-end; gap:8px; border-top:1px solid var(--line); padding-top:14px; flex-wrap:wrap;">${isCollab ? `<button class="btn-outline" onclick="closeModal(); openFloatingChatForProject('${escapeHtml(getProjectChatKey(p))}');">💬 Messagerie</button>` : ''}${isOwner ? `<button class="btn-outline" onclick="openShareModal('${encodeArg(p.id)}')">Partager</button>` : ''}<button class="btn-outline" onclick="cloneProject(${p.id}); closeModal();">Cloner</button>${isOwner ? `<button class="btn-danger" onclick="deleteProject(${p.id})">Supprimer</button>` : ''}${canEdit ? `<button class="btn-primary" onclick="editProject(${p.id})">Modifier</button>` : ''}</div>`;
     document.getElementById('detailModal').classList.add('open');
   };
 
   window.openProfileModal = function() {
     if (!currentUser) return;
+    parkProjectForm();
     document.getElementById('modalContent').innerHTML = `<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;"><h2>👤 Profil & Compte</h2><button class="btn-outline" onclick="closeModal()">✕</button></div><p style="font-size:0.84rem; color:var(--ink-muted); margin-bottom:14px;">E-mail : <strong>${escapeHtml(currentUser.email || '')}</strong></p><form onsubmit="saveProfileLogin(event)" style="margin-bottom:18px;"><div class="form-group"><label>Identifiant / Login</label><input type="text" id="profileLoginInput" value="${escapeHtml(currentUser.displayName || '')}" required /></div><button type="submit" class="btn-primary">Mettre à jour</button></form><div style="border-top:1px solid var(--line); padding-top:14px; display:flex; justify-content:space-between; gap:10px; flex-wrap:wrap;"><button type="button" class="btn-outline" onclick="sendResetMail()">✉️ Réinitialiser mot de passe</button><button type="button" class="btn-danger" onclick="deleteCurrentAccount()">Supprimer le compte</button></div>`;
     document.getElementById('detailModal').classList.add('open');
   };
@@ -2509,7 +2566,11 @@
     } catch { alert("Reconnectez-vous récemment puis réessayez."); }
   };
 
-  window.closeModal = () => { modalEditingStep = null; document.getElementById('detailModal').classList.remove('open'); };
+  window.closeModal = () => {
+  modalEditingStep = null;
+  parkProjectForm();
+  document.getElementById('detailModal').classList.remove('open');
+};
 
   window.exportData = () => { const blob = new Blob([JSON.stringify(ownProjects.map(stripInternalFields), null, 2)], { type: 'application/json' }); const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `harkpilot_${toIso(new Date())}.json`; a.click(); };
   window.exportCsv = () => {
